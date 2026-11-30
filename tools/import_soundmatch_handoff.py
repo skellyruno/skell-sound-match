@@ -70,7 +70,12 @@ def restore(index, sources, repo, check_only=False, allow_partial=False):
                 if digest(pending) != sha:
                     raise ValueError('source changed while copying')
                 # Exclusive creation, never replace an existing revision.
-                os.link(pending,dest)
+                if os.name == 'nt':
+                    # Same-volume Windows rename fails if the destination exists.
+                    # Hard links can be denied even in a writable directory.
+                    os.rename(pending, dest)
+                else:
+                    os.link(pending,dest)
             finally:
                 pending.unlink(missing_ok=True)
     return len(ready), missing
