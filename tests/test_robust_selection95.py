@@ -14,6 +14,19 @@ def test_short_train():
  x=np.zeros((1024,2),'f');
  with pytest.raises(ValueError):f.fit(x,x,0,1024,.1,1024,32,128)
 
+def test_zero_lookahead_preserves_direct_path_and_causality():
+ x=np.random.default_rng(129).normal(0,.1,(32768,2)).astype('f');t=x*.4
+ h=f.fit(x,t,0,20000,.003,nfft=1024,lead=0,length=128,smooth=0.)
+ assert h.shape==(128,2,2)
+ y=f.apply(x,h,0)
+ assert np.linalg.norm(y[21000:]-t[21000:])/np.linalg.norm(t[21000:])<.01
+ np.testing.assert_allclose(y[:10000],f.apply(x[:10000],h,0),rtol=0,atol=4e-8)
+
+@pytest.mark.parametrize('kwargs',[dict(lead=-1),dict(lead=0,length=1025),dict(reg=-1),dict(smooth=float('nan'))])
+def test_invalid_transfer_support(kwargs):
+ x=np.zeros((8192,2),'f')
+ with pytest.raises(ValueError):f.fit(x,x,0,len(x),**dict(dict(reg=.1,nfft=1024),**kwargs))
+
 def test_selection_guards():
  assert s.validate_windows([slice(12,20),slice(22,28)],10,30,2)==(slice(12,20),slice(22,28))
  for windows in ([slice(9,20)],[slice(12,20),slice(19,22)],[slice(12,31)]):
