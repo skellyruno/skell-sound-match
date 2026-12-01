@@ -40,9 +40,12 @@ def build(output, groups, *, round_name="R123"):
         if (roles.count("Reference") != 1 or len(set(roles)) != len(roles)
                 or letters != list("ABC"[:len(letters)]) or len(letters) > 3):
             raise ValueError("Invalid roles in battle")
-        # Set one group target that needs attenuation only and preserves headroom.
-        target = min(assets[t["sha256"]]["lufs"] - max(0, assets[t["sha256"]]["peak_db"]+1)
-                     for t in tracks)
+        # A fixed safety trim in a recipe should not make the entire group quiet.
+        # One shared loudness target may raise or lower playback gain, bounded
+        # by the measured peak headroom of every track in the comparison.
+        target = min(-18., min(assets[t["sha256"]]["lufs"]
+                               - assets[t["sha256"]]["peak_db"] - 1.
+                               for t in tracks))
         rows.append(dict(title=group["title"], note=group["note"], tracks=tracks, target=target,
                          reviewable=group.get("reviewable", True)))
     session = hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()

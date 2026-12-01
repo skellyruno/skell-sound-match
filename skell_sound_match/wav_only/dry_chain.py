@@ -43,6 +43,11 @@ class DryChain:
         for frequency, q, gain in recipe["bells"]:
             if not self.bell(left, right, len(left), rate, frequency, q, gain):
                 raise ValueError("Invalid native bell settings")
+        pre_comp_db = recipe.get("pre_comp_db", 0.)
+        if not np.isfinite(pre_comp_db) or not -24 <= pre_comp_db <= 24:
+            raise ValueError("Invalid pre-compression gain")
+        if pre_comp_db:
+            channels *= 10**(pre_comp_db/20)
         compressor = recipe["compressor"]
         if len(compressor) not in (4, 8):
             raise ValueError("Expected four or eight native compressor controls")
@@ -66,6 +71,12 @@ class DryChain:
             over = signal.resample_poly(x, 2, 1, axis=0)
             difference = np.tanh(over * drive) / drive - over
             x = x + signal.resample_poly(difference, 1, 2, axis=0)[:len(x)]
+        if recipe.get("post_bells"):
+            channels = np.ascontiguousarray(x.T, dtype="f")
+            for frequency, q, gain in recipe["post_bells"]:
+                if not self.bell(*channels, len(x), rate, frequency, q, gain):
+                    raise ValueError("Invalid native post-compression bell settings")
+            x = channels.T
         return np.asarray(x, dtype="f")
 
     def render(self, dry, recipe, rate=44100, block=256):
