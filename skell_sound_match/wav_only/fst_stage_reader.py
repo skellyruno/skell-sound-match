@@ -1,6 +1,7 @@
 """Bounded, read-only FL mixer FST event extraction. No opaque DSP interpretation."""
 import struct
 from dataclasses import dataclass
+from .fst_events import mixer_events
 MAX=16*1024*1024
 CODES={192,193,194,208,209,210,216,217,218,224,225,226}
 @dataclass(frozen=True)
@@ -13,19 +14,9 @@ class Stage:
 
 def parse(raw):
     if not isinstance(raw,bytes) or not 22<=len(raw)<=MAX or raw[:4]!=b'FLhd' or struct.unpack_from('<I',raw,4)[0]!=6 or struct.unpack_from('<H',raw,8)[0]!=64 or raw[14:18]!=b'FLdt' or 22+struct.unpack_from('<I',raw,18)[0]!=len(raw):raise ValueError('invalid mixer envelope')
-    pos=22; pending=None; loc=None; version=''; track=None; states={}; controls=None
-    while pos<len(raw):
-        e=raw[pos];pos+=1
-        if e<192:n=1 if e<64 else 2 if e<128 else 4
-        else:
-            n=0
-            for j in range(5):
-                if pos>=len(raw):raise ValueError('truncated length')
-                b=raw[pos];pos+=1;n|=(b&127)<<(j*7)
-                if b<128:break
-            else:raise ValueError('oversized length')
-        if n>len(raw)-pos:raise ValueError('truncated event')
-        d=raw[pos:pos+n];pos+=n
+    pending=None; loc=None; version=''; track=None; states={}; controls=None
+    for e,d in mixer_events(raw):
+        n=len(d)
         if e==199:
             if version:raise ValueError('duplicate version')
             version=d.rstrip(b'\0').decode('ascii')
