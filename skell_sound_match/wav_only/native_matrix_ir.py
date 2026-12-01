@@ -2,6 +2,7 @@
 from ctypes import CDLL, c_int
 from pathlib import Path
 import numpy as np
+from .owned_audio import planar_copy
 
 
 class NativeMatrixIR:
@@ -24,7 +25,7 @@ class NativeMatrixIR:
             raise ValueError("Expected finite kernels shaped [output, input, taps]")
         if type(block) is not int or not 1 <= block <= 8192:
             raise ValueError("Invalid native block size")
-        planar = np.array(x.T, dtype="f", order="C", copy=True)
+        planar = planar_copy(x)
         flat = np.ascontiguousarray(h).reshape(-1)
         if not self._render(*planar, len(x), flat, h.shape[2], block):
             raise ValueError("Native stereo matrix render failed")

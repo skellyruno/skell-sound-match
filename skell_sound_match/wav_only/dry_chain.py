@@ -11,6 +11,7 @@ from ..diffuse_room import room_basis
 from . import cross_take_features98 as features
 from .dry_style98 import fit_direct
 from .native_flangus import NativeFlangusRenderer
+from .owned_audio import planar_copy
 from .qualification94 import validate_audio
 
 
@@ -38,7 +39,7 @@ class DryChain:
                 raise ValueError("Invalid high-pass cutoff")
             sos = signal.butter(4, cutoff, "highpass", fs=rate, output="sos")
             x = signal.sosfilt(sos, x, axis=0).astype("f")
-        channels = np.ascontiguousarray(x.T * 10**(recipe["input_db"]/20), dtype="f")
+        channels = planar_copy(x * 10**(recipe["input_db"]/20))
         left, right = channels
         for frequency, q, gain in recipe["bells"]:
             if not self.bell(left, right, len(left), rate, frequency, q, gain):

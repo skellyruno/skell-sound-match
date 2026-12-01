@@ -46,3 +46,27 @@ def test_invalid_search_budget(budget):
     x = recording(128)
     with pytest.raises(ValueError, match="budget"):
         fit_level_tone(x, x, max_nfev=budget)
+
+
+def test_eight_band_colour_fit_transfers_without_changing_input():
+    x = recording(812)
+    original = x.copy()
+    edges = [120,240,480,960,1920,3840,7680]
+    weights = np.zeros((8,7))
+    weights[:,0] = [2.,-2.,1.,-1.,2.,-2.,1.,-1.]
+    target_recipe = dict(edges=edges,scale=-18.,weights=weights.tolist())
+    target = dynamic_band.replay(x,target_recipe,1.)
+    fitted = fit_level_tone(x,target,max_nfev=5,edges=edges)
+    unseen = recording(813)
+    expected = dynamic_band.replay(unseen,target_recipe,1.)
+    actual = dynamic_band.replay(unseen,fitted['recipe'],1.)
+    assert tone_error(actual,expected) < tone_error(unseen,expected)*.8
+    np.testing.assert_array_equal(x,original)
+    assert edges == [120,240,480,960,1920,3840,7680]
+
+
+@pytest.mark.parametrize('edges',[[],[240,120],[120.,240],[0,240],list(range(100,110))])
+def test_invalid_band_geometry(edges):
+    x = recording(814)
+    with pytest.raises(ValueError,match='edges'):
+        fit_level_tone(x,x,max_nfev=1,edges=edges)
