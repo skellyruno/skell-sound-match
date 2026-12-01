@@ -21,6 +21,10 @@ class DryChain:
         self.comp = library.skell_compress_take
         self.comp.argtypes = [ptr, ptr, c_int, c_int, c_int] + [c_double] * 4
         self.comp.restype = c_int
+        self.full_comp = getattr(library, "skell_compress_take_v2", None)
+        if self.full_comp is not None:
+            self.full_comp.argtypes = [ptr, ptr, c_int, c_int, c_int] + [c_double] * 8
+            self.full_comp.restype = c_int
         self.bell = library.skell_bell_take
         self.bell.argtypes = [ptr, ptr, c_int, c_int] + [c_double] * 3
         self.bell.restype = c_int
@@ -28,12 +32,24 @@ class DryChain:
 
     def direct(self, x, recipe, rate, block):
         x = validate_audio(x)
+        cutoff = recipe.get("highpass_hz")
+        if cutoff is not None:
+            if not np.isfinite(cutoff) or not 20 <= cutoff < min(1000, rate*.45):
+                raise ValueError("Invalid high-pass cutoff")
+            sos = signal.butter(4, cutoff, "highpass", fs=rate, output="sos")
+            x = signal.sosfilt(sos, x, axis=0).astype("f")
         channels = np.ascontiguousarray(x.T * 10**(recipe["input_db"]/20), dtype="f")
         left, right = channels
         for frequency, q, gain in recipe["bells"]:
             if not self.bell(left, right, len(left), rate, frequency, q, gain):
                 raise ValueError("Invalid native bell settings")
-        if not self.comp(left, right, len(left), rate, block, *recipe["compressor"]):
+        compressor = recipe["compressor"]
+        if len(compressor) not in (4, 8):
+            raise ValueError("Expected four or eight native compressor controls")
+        processor = self.comp if len(compressor) == 4 else self.full_comp
+        if processor is None:
+            raise ValueError("Eight-control compressor requires the v2 native bridge")
+        if not processor(left, right, len(left), rate, block, *compressor):
             raise ValueError("Invalid native compressor settings")
         x = channels.T
         if recipe["deess"] > 0:

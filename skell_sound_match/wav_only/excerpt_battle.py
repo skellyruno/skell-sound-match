@@ -10,7 +10,7 @@ import soundfile
 from scipy.signal import resample_poly
 
 
-def build(output, groups):
+def build(output, groups, *, round_name="R123"):
     """Each track has a path, a required SHA-256 and a playback role."""
     assets, rows = {}, []
     for group in groups:
@@ -46,7 +46,7 @@ def build(output, groups):
         rows.append(dict(title=group["title"], note=group["note"], tracks=tracks, target=target,
                          reviewable=group.get("reviewable", True)))
     session = hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
-    payload = json.dumps(dict(session=session,groups=rows,assets=assets),allow_nan=False).replace("<","\\u003c")
+    payload = json.dumps(dict(round=round_name,session=session,groups=rows,assets=assets),allow_nan=False).replace("<","\\u003c")
     with Path(output).open("x",encoding="utf-8") as f:
         f.write(PAGE.replace("/*DATA*/",payload))
     return session
@@ -60,7 +60,7 @@ PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <label>Closest to reference <select id="vote"></select></label><p><textarea id="notes" aria-label="Listening notes" placeholder="Listening notes"></textarea></p><button id="export">Export feedback</button><p id="status" role="status"></p>
 <script id="payload" type="application/json">/*DATA*/</script><script>
 const lab=JSON.parse(document.getElementById('payload').textContent), el=id=>document.getElementById(id);
-const key='skell-r123-'+lab.session;let votes={};try{votes=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+document.title='Skell Sound Match · '+lab.round;document.querySelector('h1').textContent=document.title; const key='skell-'+lab.round+'-'+lab.session;let votes={};try{votes=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
 let index=0, ctx, node, gain, track=null, buffer=null, offset=0, started=0, epoch=0;const cache=new Map();
 const group=()=>lab.groups[index], position=()=>node?Math.min(buffer.duration,offset+ctx.currentTime-started):offset;
 function halt(){offset=position();++epoch;if(node){node.onended=null;node.stop();node.disconnect();node=null}}
@@ -78,5 +78,5 @@ lab.groups.forEach((g,i)=>option(el('group'),i,g.title));el('group').onchange=()
 el('pause').onclick=()=>{if(node)halt();else if(track)start(track,offset)};el('reset').onclick=()=>{halt();offset=0};
 el('match').onchange=level;el('pos').oninput=()=>{const at=Number(el('pos').value);if(node)start(track,at);else offset=at};
 el('vote').onchange=el('notes').oninput=save;el('export').onclick=()=>{save();const results=lab.groups.map((g,i)=>({title:g.title,tracks:g.tracks,...(votes[i]||{preferred:'',notes:''})}));
-const url=URL.createObjectURL(new Blob([JSON.stringify({round:'R123',session:lab.session,results},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='SKELL_R123_FEEDBACK.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+const url=URL.createObjectURL(new Blob([JSON.stringify({round:lab.round,session:lab.session,results},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='SKELL_'+lab.round+'_FEEDBACK.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 setInterval(()=>{const p=position();el('pos').value=p;el('time').textContent=p.toFixed(2)+' s'},100);show();</script></html>"""

@@ -9,9 +9,10 @@
 #endif
 
 // Offline planar buffer entry point. Initialize once per take, across all blocks.
-extern "C" SKELL_EXPORT int skell_compress_take(
+extern "C" SKELL_EXPORT int skell_compress_take_v2(
     float* left, float* right, int frames, int rate, int block,
-    double attackMs, double releaseMs, double thresholdDb, double slope) noexcept {
+    double attackMs, double releaseMs, double thresholdDb, double slope,
+    double kneeDb, double peakMix, double wet, double makeup) noexcept {
     if (!left || !right || frames < 1 || block < 1 || block > 8192)
         return 0;
     skelly::research::CompressorSettings settings;
@@ -19,6 +20,10 @@ extern "C" SKELL_EXPORT int skell_compress_take(
     settings.slowMs = releaseMs;
     settings.threshold = thresholdDb;
     settings.slope = slope;
+    settings.knee = kneeDb;
+    settings.peakMix = peakMix;
+    settings.wet = wet;
+    settings.makeup = makeup;
     skelly::research::StreamingCompressor comp;
     if (!comp.prepare(rate, settings))
         return 0;
@@ -31,6 +36,13 @@ extern "C" SKELL_EXPORT int skell_compress_take(
         i += count;
     }
     return 1;
+}
+
+extern "C" SKELL_EXPORT int skell_compress_take(
+    float* left, float* right, int frames, int rate, int block,
+    double attackMs, double releaseMs, double thresholdDb, double slope) noexcept {
+    return skell_compress_take_v2(left, right, frames, rate, block,
+        attackMs, releaseMs, thresholdDb, slope, 6.0, 0.0, 1.0, 1.0);
 }
 
 // Causal peaking biquad used by the eight-band tone fit. No state crosses takes.
