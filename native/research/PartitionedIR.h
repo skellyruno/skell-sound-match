@@ -54,6 +54,8 @@ public:
   for(std::size_t k=0;k<N/2;++k){double phase=-2*pi*static_cast<double>(k)/static_cast<double>(N);twiddle[k]={static_cast<float>(std::cos(phase)),static_cast<float>(std::sin(phase))};}
   for(std::size_t i=0;i<N;++i){std::size_t q=i,r=0;for(std::size_t b=N;b>1;b>>=1){r=(r<<1)|(q&1);q>>=1;}reverse[i]=r;}
   head.fill(0);headCount=std::min(P,length);std::copy_n(ir,headCount,head.begin());
+  // Larger late tiers have an all-zero direct head. Skip that exact-zero work.
+  while(headCount && head[headCount-1]==0.f)--headCount;
   const std::size_t count=length>P?(length-P+P-1)/P:0;
   kernels.assign(count,{});spectra.assign(count,{});
   for(std::size_t j=0;j<count;++j){frame.fill({});const auto offset=P+j*P;for(std::size_t k=0;k<std::min(P,length-offset);++k)frame[k]={ir[offset+k],0};fft(frame,false);std::copy_n(frame.begin(),B,kernels[j].begin());}

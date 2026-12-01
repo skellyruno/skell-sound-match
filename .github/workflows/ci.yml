@@ -44,6 +44,10 @@ jobs:
           /tmp/skell-ir-test
           g++ -std=c++17 -O2 -Wall -Wextra -Werror native/research/test_ir_alloc.cpp native/research/IRAllocationProbe.cpp -o /tmp/skell-ir-allocation-test
           /tmp/skell-ir-allocation-test
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror native/research/test_stereo_matrix_ir.cpp native/research/MaximusAllocationProbe.cpp -o /tmp/skell-matrix-ir-test
+          /tmp/skell-matrix-ir-test
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror native/research/test_tiered_ir.cpp native/research/MaximusAllocationProbe.cpp -o /tmp/skell-tiered-ir-test
+          /tmp/skell-tiered-ir-test
       - name: Test asymmetric compressor gain curve
         if: runner.os == 'Linux'
         shell: bash
@@ -63,6 +67,7 @@ jobs:
           sparse-checkout: |
             plugins/ml-plasma/vendor/gridline/src/packs/dynamics/maximus_ref.h
             plugins/ml-plasma/vendor/gridline/src/engine/MEnv.h
+            plugins/ml-plasma/vendor/gridline/src/engine/FullReverbRef.h
             plugins/ml-plasma/vendor/gridline/LICENSE
       - name: Compile and test the isolated Maximus reference
         if: runner.os == 'Linux'
@@ -72,6 +77,9 @@ jobs:
           root=.research-deps/skell-studio/plugins/ml-plasma/vendor/gridline
           test "$(git hash-object "$root/src/packs/dynamics/maximus_ref.h")" = 9cfffcc95ac8459090ab3f69fccc6e4ca02abf16
           test "$(git hash-object "$root/src/engine/MEnv.h")" = 9a090404fb0fed04764b9b563258a32380a34229
+          test "$(git hash-object "$root/src/engine/FullReverbRef.h")" = 418b59cd3f1ec24863ded5df1056f4d546e53f86
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -ffp-contract=off -I"$root/src" native/research/test_studio_reverb.cpp native/research/MaximusAllocationProbe.cpp -o /tmp/skell-studio-reverb-test
+          /tmp/skell-studio-reverb-test
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -ffp-contract=off -I"$root/src" native/research/test_maximus_reference.cpp native/research/MaximusAllocationProbe.cpp -o /tmp/skell-maximus-test
           /tmp/skell-maximus-test
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -ffp-contract=off -I"$root/src" native/research/test_maximus_aligned.cpp native/research/MaximusAllocationProbe.cpp -o /tmp/skell-maximus-aligned-test
