@@ -13,6 +13,12 @@ from skell_sound_match.wav_only.dry_chain import DryChain
 from skell_sound_match.wav_only.excerpt_battle import build
 
 
+@pytest.fixture(autouse=True)
+def isolated_listening_workspace(tmp_path,monkeypatch):
+    # Unit examples are separate catalogs; never borrow private owner evidence.
+    monkeypatch.chdir(tmp_path)
+
+
 def test_exact_lossless_payload_and_blank_vote(tmp_path):
     rate = 44100
     t = np.arange(rate) / rate

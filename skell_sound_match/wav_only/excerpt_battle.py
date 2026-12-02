@@ -10,8 +10,14 @@ import soundfile
 from scipy.signal import resample_poly
 
 
-def build(output, groups, *, round_name="R123"):
+def build(output, groups, *, round_name="R123", catalog=None):
     """Each track has a path, a required SHA-256 and a playback role."""
+    from .master_catalog import coverage,load,verify_listening_audio
+    authority=next((p/'private_workspace/master_catalog/catalog.json' for p in Path(output).resolve().parents if (p/'private_workspace/master_catalog/catalog.json').exists()),None)
+    if authority is None and Path('private_workspace/master_catalog/catalog.json').exists():authority=Path('private_workspace/master_catalog/catalog.json')
+    if catalog is None and authority is not None:catalog=load(authority)
+    catalog_report=coverage(catalog,groups) if catalog is not None else None
+    if catalog is not None:verify_listening_audio(catalog,groups)
     assets, rows = {}, []
     for group in groups:
         tracks = []
@@ -47,9 +53,10 @@ def build(output, groups, *, round_name="R123"):
                                - assets[t["sha256"]]["peak_db"] - 1.
                                for t in tracks))
         rows.append(dict(title=group["title"], note=group["note"], tracks=tracks, target=target,
+                         family=group.get('family',''),stage=group.get('stage',''),category=group.get('category','unresolved'),catalog_stage_ids=group.get('catalog_stage_ids',[]),pairing=group.get('pairing',{}),
                          reviewable=group.get("reviewable", True)))
     session = hashlib.sha256(json.dumps(rows,sort_keys=True).encode()).hexdigest()
-    payload = json.dumps(dict(round=round_name,session=session,groups=rows,assets=assets),allow_nan=False).replace("<","\\u003c")
+    payload = json.dumps(dict(round=round_name,session=session,groups=rows,assets=assets,catalog=catalog_report),allow_nan=False).replace("<","\\u003c")
     with Path(output).open("x",encoding="utf-8") as f:
         f.write(PAGE.replace("/*DATA*/",payload))
     return session
@@ -58,6 +65,7 @@ def build(output, groups, *, round_name="R123"):
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Skell Sound Match · R123</title><style>body{font:17px system-ui;background:#17181a;color:#f7f7f7;max-width:48rem;margin:4vh auto;padding:1rem}button,select,textarea,input{font:inherit;padding:.45rem;margin:.25rem}button[aria-pressed=true]{background:#edff86}textarea{width:90%}#pos{width:80%}</style>
 <h1>Skell Sound Match · R123</h1><select id="group" aria-label="Comparison"></select><p id="note"></p><div id="tracks"></div>
+<p id="coverage"></p><label>Search <input id="search" type="search"></label><label>Family <select id="family"></select></label><label>Stage <select id="stage"></select></label><label>Status <select id="category"></select></label>
 <button id="pause">Pause / resume</button><button id="reset">Reset</button><label><input id="match" type="checkbox" checked>Match loudness</label>
 <p><input id="pos" type="range" min="0" max="10" step=".01" value="0" aria-label="Playback position"><output id="time">0.00 s</output></p>
 <label>Closest to reference <select id="vote"></select></label><p><textarea id="notes" aria-label="Listening notes" placeholder="Listening notes"></textarea></p><button id="export">Export feedback</button><p id="status" role="status"></p>
@@ -77,9 +85,12 @@ function show(){halt();offset=0;track=null;buffer=null;cache.clear();const g=gro
 for(const t of g.tracks){const b=document.createElement('button');b.textContent=t.role;b.onclick=()=>start(t,position());el('tracks').append(b);if(!['Dry','Reference'].includes(t.role))option(el('vote'),t.role,t.role)}
 if(el('vote').length>1)option(el('vote'),'none','None sound close');el('vote').disabled=!g.reviewable||el('vote').length===1;el('vote').value=votes[index]?.preferred||'';el('notes').value=votes[index]?.notes||'';el('status').textContent=''}
 function save(){votes[index]={preferred:el('vote').value,notes:el('notes').value};try{localStorage.setItem(key,JSON.stringify(votes))}catch{}}
-lab.groups.forEach((g,i)=>option(el('group'),i,g.title));el('group').onchange=()=>{index=Number(el('group').value);show()};
+for(const k of ['family','stage','category']){option(el(k),'','All');[...new Set(lab.groups.map(g=>g[k]||'unspecified'))].sort().forEach(v=>option(el(k),v,v));el(k).onchange=filter}
+el('coverage').textContent=lab.catalog?'Catalog coverage: '+lab.catalog.covered+'/'+lab.catalog.required+' available stages; '+lab.catalog.missing_assets.length+' missing stage entries; '+(lab.catalog.missing_checkpoints||[]).length+' missing historical checkpoints; '+(lab.catalog.approved_presets||[]).length+' owner-approved presets. '+(lab.catalog.missing_assets.length?'Missing: '+lab.catalog.missing_assets.join(', '):''):'Legacy lab: master catalog not attached';
+function filter(){const normalize=s=>s.toLowerCase().replace(/[_-]/g,' ');const query=normalize(el('search').value);const indices=[];el('group').replaceChildren();lab.groups.forEach((g,i)=>{if(normalize(g.title+' '+g.note+' '+(g.family||'')+' '+(g.stage||'')).includes(query)&&['family','stage','category'].every(k=>!el(k).value||(g[k]||'unspecified')===el(k).value)){option(el('group'),i,g.title);indices.push(i)}});if(indices.length){index=indices.includes(index)?index:indices[0];el('group').value=index;show()}else{halt();track=null;buffer=null;el('tracks').replaceChildren();el('vote').disabled=true;el('note').textContent='No comparisons match these filters.'}}
+el('search').oninput=filter;filter();el('group').onchange=()=>{index=Number(el('group').value);show()};
 el('pause').onclick=()=>{if(node)halt();else if(track)start(track,offset)};el('reset').onclick=()=>{halt();offset=0};
 el('match').onchange=level;el('pos').oninput=()=>{const at=Number(el('pos').value);if(node)start(track,at);else offset=at};
-el('vote').onchange=el('notes').oninput=save;el('export').onclick=()=>{save();const results=lab.groups.map((g,i)=>({title:g.title,tracks:g.tracks,...(votes[i]||{preferred:'',notes:''})}));
-const url=URL.createObjectURL(new Blob([JSON.stringify({round:lab.round,session:lab.session,results},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='SKELL_'+lab.round+'_FEEDBACK.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+el('vote').onchange=el('notes').oninput=save;el('export').onclick=()=>{save();const results=lab.groups.map((g,i)=>({title:g.title,tracks:g.tracks,catalog_stage_ids:g.catalog_stage_ids,pairing:g.pairing,family:g.family,stage:g.stage,category:g.category,reviewable:g.reviewable,...(votes[i]||{preferred:'',notes:''})}));
+const url=URL.createObjectURL(new Blob([JSON.stringify({round:lab.round,session:lab.session,catalog_sha256:lab.catalog?.catalog_sha256,results},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='SKELL_'+lab.round+'_FEEDBACK.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 setInterval(()=>{const p=position();el('pos').value=p;el('time').textContent=p.toFixed(2)+' s'},100);show();</script></html>"""

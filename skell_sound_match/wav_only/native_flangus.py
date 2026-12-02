@@ -55,3 +55,18 @@ class NativeFlangusRenderer:
         if self._render(x, y, len(x), int(rate), s, int(block)) != 1 or not np.isfinite(y).all():
             raise RuntimeError("native Flangus render failed")
         return y
+
+    def render_at_clock(self,audio,state,preroll_frames,rate=44100,block=512):
+        """Offline zero-input clock priming; this is not an output time shift.
+
+        The same native engine advances its oscillator and delay state before
+        the recording starts. The frozen count must come from training evidence.
+        No target audio or fractional waveform warping enters replay.
+        """
+        if (isinstance(preroll_frames,(bool,np.bool_)) or not isinstance(preroll_frames,Integral)
+                or not isinstance(rate,Integral) or not 32000<=rate<=192000
+                or not 0<=preroll_frames<=8*rate):raise ValueError('Invalid native clock preroll')
+        x=np.asarray(audio)
+        if x.ndim!=2 or x.shape[1]!=2 or not len(x):raise ValueError('Expected nonempty stereo PCM')
+        padded=np.concatenate((np.zeros((int(preroll_frames),2),dtype=x.dtype),x))
+        return self.render(padded,state,rate,block)[int(preroll_frames):].copy()
