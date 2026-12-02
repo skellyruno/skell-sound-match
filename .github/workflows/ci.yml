@@ -23,6 +23,20 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install core and test requirements
         run: python -m pip install -e ".[test]"
+      - name: Build native spatial diagnostic
+        run: cmake -S native/spatial -B build/spatial -DCMAKE_BUILD_TYPE=Release
+      - name: Compile native spatial diagnostic
+        run: cmake --build build/spatial --config Release
+      - name: Run spatial diagnostic tests (Linux)
+        if: runner.os == 'Linux'
+        env:
+          SKELL_PAIR_PROBE: ${{ github.workspace }}/build/spatial/skell_pair_probe
+        run: python -m pytest tests/test_spatial_alignment.py -q
+      - name: Run spatial diagnostic tests (Windows)
+        if: runner.os == 'Windows'
+        env:
+          SKELL_PAIR_PROBE: ${{ github.workspace }}/build/spatial/Release/skell_pair_probe.exe
+        run: python -m pytest tests/test_spatial_alignment.py -q
       - name: Test
         run: python -m pytest -q
       - name: Test portable FL state interchange and meter history
