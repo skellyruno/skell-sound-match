@@ -48,6 +48,21 @@ def _errors(ref,x,rate):
     return residual,float(np.mean(abs(a-b)[mask])) if mask.any() else float('inf')
 
 
+def _active_levels(x, rate):
+    # Channel-linked RMS; mono and stereo dry recordings are permitted.
+    n=rate//10
+    return 10*np.log10(np.maximum(np.mean(x[:len(x)//n*n].reshape(-1,n,x.shape[1])**2,axis=(1,2)),1e-12))
+
+
+def _stress_dropout(nominal, stress, rate):
+    a,b=_active_levels(nominal,rate),_active_levels(stress,rate)
+    active=a>-65
+    # Conservative abstention, not a guarantee of identical rendering.
+    if not active.any():
+        return 1.0
+    return float(np.mean(b[active] < a[active]-12))
+
+
 def evaluate(manifest, root):
     """Strict per-recording gate on an explicitly declared untouched validation set.
 
@@ -60,8 +75,11 @@ def evaluate(manifest, root):
         raise ValueError('invalid manifest schema')
     recipe=_digest(manifest['recipe_sha256'])
     development=manifest['development']
-    groups=set(development['groups']); seen=set(map(_digest,development['dry_pcm_sha256']))
-    if not groups or not seen or any(not isinstance(g,str) or not g.strip() for g in groups):
+    raw_groups=development['groups']; raw_digests=development['dry_pcm_sha256']
+    if not isinstance(raw_groups,list) or not isinstance(raw_digests,list) or any(not isinstance(g,str) or not g.strip() for g in raw_groups):
+        raise ValueError('development provenance lists required')
+    groups={g.strip().casefold() for g in raw_groups}; seen=set(map(_digest,raw_digests))
+    if not groups or not seen:
         raise ValueError('development provenance required')
     rows=manifest['validation']
     if not isinstance(rows,list) or not 2<=len(rows)<=64:
@@ -69,9 +87,9 @@ def evaluate(manifest, root):
     results=[]
     for row in rows:
         group=row['group']
-        if not isinstance(group,str) or not group.strip() or group in groups:
+        if not isinstance(group,str) or not group.strip() or group.strip().casefold() in groups:
             raise ValueError('recording group overlap')
-        groups.add(group)
+        groups.add(group.strip().casefold())
         if row['recipe_sha256']!=recipe or row['stress_input_db']!=6 or row.get('aligned_pair_verified') is not True:
             raise ValueError('frozen recipe, +6 dB stress and declared verified pairing required')
         files={k:_load(row[k],root) for k in ('dry','reference','baseline','challenger','stress')}
@@ -82,6 +100,8 @@ def evaluate(manifest, root):
         if any(v[1]!=rate for v in files.values()):
             raise ValueError('sample-rate mismatch')
         ref,base,trial,stress=(files[k][0] for k in ('reference','baseline','challenger','stress'))
+        if not 8000<=rate<=192000 or dry.shape[1] not in (1,2) or len(dry)<5*rate or len(dry)>len(ref) or np.count_nonzero(_active_levels(dry,rate)>-65)<10:
+            raise ValueError('insufficient or incompatible dry recording')
         if stress.shape!=trial.shape or ref.shape!=base.shape or ref.shape!=trial.shape:
             raise ValueError('render shape mismatch')
         if files['stress'][2]==files['challenger'][2]:
@@ -89,9 +109,10 @@ def evaluate(manifest, root):
         result=compare(ref,base,trial,rate)
         old,new=_errors(ref,base,rate),_errors(ref,trial,rate)
         stress_peak=_peak(stress)
+        stress_dropout=_stress_dropout(trial,stress,rate)
         # Independent gates on waveform and envelope, not a weighted average.
-        passed=bool(result['eligible'] and stress_peak<=-1 and new[0]<=old[0]+.005 and new[1]<=old[1]+.10)
-        results.append(dict(group=group,passed=passed,spectral=result,stress_peak_dbtp=stress_peak,
+        passed=bool(result['eligible'] and stress_peak<=-1 and stress_dropout<=.10 and new[0]<=old[0]+.005 and new[1]<=old[1]+.10)
+        results.append(dict(group=group,passed=passed,spectral=result,stress_peak_dbtp=stress_peak,stress_dropout_fraction=stress_dropout,
                             waveform_before=old[0],waveform_after=new[0],envelope_before=old[1],envelope_after=new[1]))
     return dict(recipe_sha256=recipe,eligible=all(r['passed'] for r in results),
                 provenance='caller-declared; hashes checked, independence not independently established',

@@ -90,14 +90,20 @@ def compare(reference, baseline, challenger, rate):
     before = np.sum(np.where(active,abs(a-b),0),axis=0)/np.maximum(counts,1)
     after = np.sum(np.where(active,abs(a-c),0),axis=0)/np.maximum(counts,1)
     valid = counts>=10
+    # Both recordings must actually contain measurable side energy. A noisy
+    # baseline alone is not evidence of a stereo target.
+    shared = ((a>-70)&(b>-70)).sum(axis=0)>=10
+    # Do not hide newly introduced energy by excluding quiet cells from MAE.
+    # Separate veto keeps the metric mask fixed across different challengers.
+    new_leakage = int(np.count_nonzero((~active)&(c>-65)))
     peak = _peak(challenger)
     peak_ok = peak<=-1
     improvement = float(np.mean((before-after)[valid])) if valid.any() else 0.
     # No band may lose >0.10 dB on this diagnostic. Missing side abstains.
-    eligible = bool(valid[:,0].any() and valid[:,1].any() and
+    eligible = bool(shared[:,0].any() and shared[:,1].any() and new_leakage==0 and
                     np.all((after-before)[valid]<=.10) and improvement>=.05 and peak_ok)
     return dict(eligible=eligible, before=before.tolist(),after=after.tolist(),
-                counts=counts.tolist(),mean_improvement_db=improvement,
+                counts=counts.tolist(),shared_active=shared.tolist(),new_leakage_cells=new_leakage,mean_improvement_db=improvement,
                 peak_dbtp=peak,approved=False)
 
 
