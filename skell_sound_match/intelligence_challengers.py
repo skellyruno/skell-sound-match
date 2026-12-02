@@ -85,10 +85,17 @@ EXPECTED_BLOBS = {
     "Source/chain/PresetPackage.h": "89bf7b0e3df1ab945da5e6f8b868654564faad97",
 }
 
+# Exact additional audited source pair: read-only live analysis hooks added.
+# Never accept a mixed pair of processor revisions or relax the other pins.
+LIVE_ANALYSIS_BLOBS = dict(EXPECTED_BLOBS, **{
+    "Source/PluginProcessor.cpp": "128825d92c0f2ccd9887321aff60dce81a151f86",
+    "Source/PluginProcessor.h": "e732e6a84292f53c7251de4f9241cca516915762",
+})
+
 def mapped_challenger_recipes(preview: dict) -> list[dict]:
     """Convert parameter seeds to explicitly estimated normalized parameters."""
     challenger_recipes(preview)  # validate pinned upstream schema
-    if preview.get("sourceBlobs") != EXPECTED_BLOBS:
+    if preview.get("sourceBlobs") not in (EXPECTED_BLOBS, LIVE_ANALYSIS_BLOBS):
         raise ValueError("Parameter source audit mismatch")
     seeds = preview.get("parameterCandidates")
     if not isinstance(seeds, list) or len(seeds) > 24:
