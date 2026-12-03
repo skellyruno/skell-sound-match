@@ -18,6 +18,10 @@ def test_restore_and_missing_detection(tmp_path):
 def test_unsafe_restore_rejected(tmp_path):
  with pytest.raises(ValueError,match='Unsafe'):restore(kit(tmp_path,'../escape'),tmp_path/'clean')
 
+@pytest.mark.parametrize('name',['..\\escape','r123\\..\\..\\escape','C:/escape','//server/share'])
+def test_windows_path_forms_rejected(tmp_path,name):
+ with pytest.raises(ValueError,match='Unsafe'):restore(kit(tmp_path,name),tmp_path/'clean')
+
 def test_private_secrets_and_output_excluded(tmp_path):
  assert not selected(tmp_path,tmp_path/'r123/.env')
  assert not selected(tmp_path,tmp_path/'.aws/config')

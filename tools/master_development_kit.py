@@ -129,8 +129,9 @@ def restore(archive,dest):
   inv=json.loads(z.read('inventory.json'))
   for name,row in inv['files'].items():
    rel=PurePosixPath(name)
-   if rel.is_absolute()or '..'in rel.parts or ':'in name:raise ValueError('Unsafe path')
+   if rel.is_absolute()or '..'in rel.parts or ':'in name or '\\'in name:raise ValueError('Unsafe path')
    target=dest.joinpath(*rel.parts);target.parent.mkdir(parents=True,exist_ok=True)
+   if not target.resolve().is_relative_to(dest):raise ValueError('Unsafe resolved path')
    with z.open('objects/'+row['sha256'])as f,target.open('xb')as g:shutil.copyfileobj(f,g)
    if digest(target)!=row['sha256']:raise ValueError('Checksum differs: '+name)
   for name in ['inventory.json','vocal-errors.json','missing-assets.json','VOCAL_STATUS.md','RESTORE.md']: (dest/name).write_bytes(z.read(name))
