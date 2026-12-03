@@ -165,10 +165,17 @@ def replay(root,style,source,output):
  from skell_sound_match.wav_only.native_spatial_style import NativeSpatialStyle
  from skell_sound_match.wav_only.input_calibration import fit_gain,apply_gain
  from skell_sound_match.wav_only.dry_style98 import peak
- ref=root/cat['assets'][stage['reference']]['portable_locations'][0]
- if digest(ref)!=stage['reference']:raise ValueError('Reference checksum differs')
- t,rate=sf.read(ref,always_2d=True,dtype='float32')
- if style!='Take2':t=t[len(t)*3//4:]
+ if style=='Take2':
+  # The listening excerpt is 80--92 s; frozen measurements used 80--100 s.
+  # Preserve the listening asset and use the original scoring window explicitly.
+  ref=d/'R126/Take_2_vocals.wav'
+  refhash=json.loads((root/'inventory.json').read_bytes())['files'][ref.relative_to(root).as_posix()]['sha256']
+  if digest(ref)!=refhash:raise ValueError('Scoring reference checksum differs')
+  t,rate=sf.read(ref,always_2d=True,dtype='float32');t=t[80*rate:100*rate]
+ else:
+  ref=root/cat['assets'][stage['reference']]['portable_locations'][0]
+  if digest(ref)!=stage['reference']:raise ValueError('Reference checksum differs')
+  t,rate=sf.read(ref,always_2d=True,dtype='float32');t=t[len(t)*3//4:]
  x=a[row['start_frame']:];des=lambda v:ft.descriptors(ft.power(ft.spec(v)))
  dx,dt=des(x),des(t);measured={k:float(np.mean(abs(dx[k]-dt[k])))for k in ('tone','level','side','global_side')}
  measured['median_db']=float(dx['median']-dt['median']);measured.update(sp.distance(sp.describe(x),sp.describe(t)))
