@@ -208,13 +208,21 @@ def finalize(index_path,backup,source):
   r['families']=sorted(fs)
   if r['tier']=='history':
    for f in fs:index['families'][f]['history']=sorted(set(index['families'][f]['history']+[h]))
+ # Older catalog rows predate hash-pinned dependency lists. This frozen full-chain
+ # replay calls stage 2 directly; its fitted delay model must travel with CORE.
+ if db['stages'].get('full-myers-main',{}).get('current_best'):
+  path='r123/private_workspace/recovery/R130/stage-02-model.npz'
+  row=next((r for r in index['files'].values()if path in r['paths']),None)
+  if row is None:raise ValueError('Missing retained Myers full-chain delay model')
+  row['tier']='core'
  routing={}
  for h,r in index['files'].items():
   obj=r['object'];t=10 if r['tier']=='core'else 3 if r['tier']=='references'else 2 if r['tier']=='current'else 1
   entry=routing.setdefault(obj,{'priority':t,'families':set(),'tier':r['tier']})
   entry['families'].update(r['families'])
   if t>entry['priority']:entry.update(priority=t,tier=r['tier'])
- packs=Packs(directory,399_000_000,'final-')
+ import uuid
+ packs=Packs(directory,399_000_000,'final-'+uuid.uuid4().hex[:8]+'-')
  for obj,entry in routing.items():
   fs=entry['families'];family='data'if entry['tier']=='core'else next(iter(fs))if len(fs)==1 else'shared'if fs else'uncatalogued'
   data=extra[obj]if obj in extra else payload(obj);assert packs.add(data,entry['tier'],family)==obj
