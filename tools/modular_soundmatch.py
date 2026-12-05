@@ -106,7 +106,7 @@ def build(backup,current_db,source,dest,previous=None):
     records[h]=dict(sha256=h,bytes=len(data),paths=names,object=obj,encoding=codec,tier=tier,families=sorted(fs),kind='audio')
    else:
     private=first.startswith('r123/private_workspace/');replay_source=(first.startswith('core-integration/SkellCore/')and ext in ('.h','.cpp','.txt','.md'))or first.startswith('preset-integration/Source/chain/NativeMatched')or '/native-flangus/'in first or first.endswith('gridline/src/engine/FullReverbRef.h')
-    include=h in required or (private and ext in ('.json','.py','.npz','.fst','.flp','.dll','.cpp','.h')and '/historical/'not in first and '/dependencies/'not in first)or replay_source or any(x.startswith('r123/private_workspace/')and '/historical/'not in x and Path(x).suffix.lower()in ('.json','.py','.npz','.dll')for x in names)
+    include=first.startswith('preset-integration/licenses/')or first=='r123/private_workspace/recovery/R127/gridline/LICENSE'or h in required or (private and ext in ('.json','.py','.npz','.fst','.flp','.dll','.cpp','.h')and '/historical/'not in first and '/dependencies/'not in first)or replay_source or any(x.startswith('r123/private_workspace/')and '/historical/'not in x and Path(x).suffix.lower()in ('.json','.py','.npz','.dll')for x in names)
     if include:
      data=old.read('objects/'+h);assert sha(data)==h
      tier='core'if ext not in ('.fst','.flp')and (ext!='.npz'or len(data)<1_000_000 or h in required)else'history'
@@ -224,6 +224,50 @@ def finalize(index_path,backup,source):
  index.pop('release_id',None);index['release_id']=sha(encoded(index));index_path.write_bytes(encoded(index))
  import shutil;shutil.copy2(Path(__file__),directory/'modular_soundmatch.py')
  print('FINALIZED',len(index['packs']),'packs; exact nested states',index['nested_states_extracted'],flush=True)
+ refresh_core(index_path,backup,source)
+
+def refresh_core(index_path,backup,source):
+ """Keep essential notices, dependency locks and current reusable source in CORE."""
+ index=json.loads(index_path.read_bytes());directory=index_path.parent;extra={}
+ with zipfile.ZipFile(backup)as z:
+  inv=json.loads(z.read('inventory.json'))['files'];versions=[]
+  for name,r in inv.items():
+   if name.startswith('preset-integration/licenses/')or name=='r123/private_workspace/recovery/R127/gridline/LICENSE':extra[name]=z.read('objects/'+r['sha256'])
+   if name.startswith('runtime_deps/')and name.endswith('.dist-info/METADATA'):
+    text=z.read('objects/'+r['sha256']).decode('utf8',errors='replace');fields={k:v for k,v in re.findall(r'^(Name|Version): (.+)$',text,re.M)};versions.append(dict(fields,metadata_sha256=r['sha256']))
+ extra['DEPENDENCIES.json']=encoded({'packages':versions,'reuse':'Existing verified scientific Python/Quick4/JUCE offline caches; no repeated runtime included','JUCE':'8.0.12','Quick4_offline_kit_sha256':'cd3e689c410cf4a7f6503659b0125a36c1c9e001f50b83fa29a2244d943307a6'})
+ import subprocess
+ snapshot=directory/'current-source.zip';subprocess.run(['git','-C',str(source),'archive','--format=zip','--output',str(snapshot),'HEAD'],check=True)
+ with zipfile.ZipFile(snapshot)as z:
+  for name in z.namelist():
+   if not name.endswith('/'):extra['r123/'+name]=z.read(name)
+ snapshot.unlink();payloads={}
+ for name,data in extra.items():
+  h=sha(data)
+  for old in list(index['files']):
+   r=index['files'][old]
+   if name in r['paths']and old!=h:
+    r['paths'].remove(name)
+    if not r['paths']:del index['files'][old]
+  if h in index['files']:index['files'][h]['paths']=sorted(set(index['files'][h]['paths']+[name]));index['files'][h]['tier']='core'
+  else:index['files'][h]=dict(sha256=h,bytes=len(data),paths=[name],object=h,encoding={'codec':'raw'},tier='core',families=[],kind='source')
+  payloads[h]=data
+ old_core={n for n,p in index['packs'].items()if p['tier']=='core'};handles={};packs=Packs(directory,399_000_000,'CORE-')
+ try:
+  for obj in {r['object']for r in index['files'].values()if r['tier']=='core'}:
+   if obj in payloads:data=payloads[obj]
+   else:
+    name=index['objects'][obj]['pack']
+    if name not in handles:handles[name]=zipfile.ZipFile(directory/name)
+    data=handles[name].read('objects/'+obj)
+   assert sha(data)==obj;packs.add(data,'core','data')
+ finally:
+  for z in handles.values():z.close()
+ packs.close()
+ for name in old_core:(directory/name).unlink();del index['packs'][name]
+ index['objects']={h:r for h,r in index['objects'].items()if r['pack']not in old_core};index['objects'].update(packs.objects);index['packs'].update(packs.packs)
+ index['source_commit']=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip();index.pop('release_id',None);index['release_id']=sha(encoded(index));index_path.write_bytes(encoded(index))
+ import shutil;shutil.copy2(Path(__file__),directory/'modular_soundmatch.py');print('CORE refreshed',sum(p['bytes']for p in packs.packs.values()),'bytes',flush=True)
 
 def wanted(index,family,history=False):
  if family not in index['families']:raise ValueError('Unknown family: '+family)
@@ -234,7 +278,7 @@ def restore(index_path,dest,family,history=False):
  index=json.loads(index_path.read_bytes());records=wanted(index,family,history);dest.mkdir(parents=True,exist_ok=True);handles={};checked=set()
  try:
   for h,r in records.items():
-   name=index['objects'][r['object']]['pack'];p=index_path.parent/name
+   name=index['objects'][r['object']]['pack'];p=safe(index_path.parent,name)
    if name not in handles:
     if sha(p.read_bytes())!=index['packs'][name]['sha256']:raise ValueError('Pack checksum differs: '+name)
     handles[name]=zipfile.ZipFile(p)
@@ -289,11 +333,13 @@ if __name__=='__main__':
  b=s.add_parser('delta');b.add_argument('index',type=Path);b.add_argument('previous',type=Path);b.add_argument('output',type=Path)
  b=s.add_parser('apply');b.add_argument('archive',type=Path);b.add_argument('dest',type=Path)
  b=s.add_parser('finalize');b.add_argument('index',type=Path);b.add_argument('backup',type=Path);b.add_argument('source',type=Path)
+ b=s.add_parser('refresh-core');b.add_argument('index',type=Path);b.add_argument('backup',type=Path);b.add_argument('source',type=Path)
  a=p.parse_args()
  if a.action=='build':build(a.backup,a.database,a.source,a.dest,a.previous)
  elif a.action=='restore':restore(a.index,a.dest,a.family,a.history)
  elif a.action=='delta':delta(a.index,a.previous,a.output)
  elif a.action=='apply':apply_delta(a.archive,a.dest)
  elif a.action=='finalize':finalize(a.index,a.backup,a.source)
+ elif a.action=='refresh-core':refresh_core(a.index,a.backup,a.source)
  else:
   i=json.loads(a.index.read_bytes());rs=wanted(i,a.family,a.history);names=sorted({i['objects'][r['object']]['pack']for r in rs.values()});print(json.dumps([dict(name=n,**i['packs'][n])for n in names],indent=2))
