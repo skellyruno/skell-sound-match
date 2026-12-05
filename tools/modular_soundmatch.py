@@ -48,11 +48,11 @@ def audio_decode(blob,recipe):
  return base64.b64decode(recipe['prefix'])+body+base64.b64decode(recipe['suffix'])
 
 class Packs:
- def __init__(self,dest,limit):self.dest=dest;self.limit=limit;self.open={};self.packs={};self.objects={}
+ def __init__(self,dest,limit,prefix=''):self.dest=dest;self.limit=limit;self.prefix=prefix;self.open={};self.packs={};self.objects={}
  def add(self,data,tier,family):
   h=sha(data)
   if h in self.objects:return h
-  key=tier+'-'+re.sub('[^a-z0-9_-]','_',family.lower());state=self.open.get(key)
+  key=self.prefix+tier+'-'+re.sub('[^a-z0-9_-]','_',family.lower());state=self.open.get(key)
   budget=min(self.limit,99_000_000)if tier=='core'else self.limit
   if len(data)>budget-1024*1024:raise ValueError('Object exceeds pack budget; split source explicitly')
   if state is None or state['bytes']+len(data)>budget-1024*1024:
@@ -144,10 +144,91 @@ An incremental ZIP is generated with `delta NEW_INDEX PREVIOUS_INDEX OUTPUT.zip`
   print('BUILT',len(records),'unique files',len(packs.packs),'packs','FLAC',converted,flush=True)
  if previous:delta(dest/'release-index.json',previous,dest/'INCREMENTAL.zip')
 
+def finalize(index_path,backup,source):
+ """Assign shared payloads by strongest role, and retain exact nested states."""
+ index=json.loads(index_path.read_bytes());directory=index_path.parent;opened={}
+ def payload(obj):
+  name=index['objects'][obj]['pack']
+  if name not in opened:opened[name]=zipfile.ZipFile(directory/name)
+  data=opened[name].read('objects/'+obj)
+  if sha(data)!=obj:raise ValueError('Staged payload differs')
+  return data
+ dbrow=next(r for r in index['files'].values()if 'vocal-errors.json'in r['paths']);db=json.loads(audio_decode(payload(dbrow['object']),dbrow['encoding']))
+ owners={}
+ for h,r in index['files'].items():owners[h]=set(r['families'])
+ for p in db['presets'].values():
+  for h in p.get('states',[]):
+   if isinstance(h,str):owners.setdefault(h,set()).add(p['family'])
+ for _ in range(5):
+  for h,a in db['assets'].items():
+   if a.get('parent_sha256')in owners:owners.setdefault(h,set()).update(owners[a['parent_sha256']])
+ extra={}
+ with zipfile.ZipFile(backup)as z:
+  inv=json.loads(z.read('inventory.json'))['files'];original_root=Path(index['original_root'])
+  for h,a in db['assets'].items():
+   if h in index['files']:continue
+   for location in a['locations']:
+    if 'member'not in location:continue
+    try:path=Path(location['path']).relative_to(original_root).as_posix();data=z.read('objects/'+inv[path]['sha256'])
+    except (ValueError,KeyError):continue
+    for member in location['member'].split('!'):
+     with zipfile.ZipFile(io.BytesIO(data))as inner:data=inner.read(member)
+    if sha(data)!=h:raise ValueError('Nested state identity differs')
+    name='r123/private_workspace/modular_states/'+h+'/'+Path(location['member'].split('!')[-1]).name
+    extra[h]=data;index['files'][h]=dict(sha256=h,bytes=len(data),paths=[name],object=h,encoding={'codec':'raw'},tier='history',families=sorted(owners.get(h,set())),kind='research',original_container=location)
+    break
+ # Freeze the newest reusable source, including this finalizer, in CORE.
+ import subprocess
+ snapshot=directory/'source-final.zip';subprocess.run(['git','-C',str(source),'archive','--format=zip','--output',str(snapshot),'HEAD'],check=True)
+ with zipfile.ZipFile(snapshot)as z:
+  for name in z.namelist():
+   if name.endswith('/'):continue
+   path='r123/'+name;data=z.read(name);h=sha(data)
+   for old in list(index['files']):
+    r=index['files'][old]
+    if path in r['paths']and old!=h:
+     r['paths'].remove(path)
+     if not r['paths']:del index['files'][old]
+   if h not in index['files']:
+    extra[h]=data;index['files'][h]=dict(sha256=h,bytes=len(data),paths=[path],object=h,encoding={'codec':'raw'},tier='core',families=[],kind='source')
+   else:
+    r=index['files'][h];r['paths']=sorted(set(r['paths']+[path]));r['tier']='core'
+ snapshot.unlink()
+ # Hints route only otherwise-unmapped history; they never confer approval.
+ for h,r in index['files'].items():
+  fs=owners.get(h,set())or set(r['families'])
+  if not fs and r['tier']!='core':
+   text=re.sub('[^a-z0-9]',' ', ' '.join(r['paths']).lower());hits=[]
+   for f in index['families']:
+    token=re.sub('[^a-z0-9]','',f.lower())
+    if len(token)>=3 and token in re.sub('[^a-z0-9]','',text):hits.append(f)
+    elif token=='up'and re.search(r'\bup\b',text):hits.append(f)
+   if len(hits)==1:fs=set(hits);r['family_assignment']='path hint; routing only, not approval or file identity'
+  r['families']=sorted(fs)
+  if r['tier']=='history':
+   for f in fs:index['families'][f]['history']=sorted(set(index['families'][f]['history']+[h]))
+ routing={}
+ for h,r in index['files'].items():
+  obj=r['object'];t=10 if r['tier']=='core'else 3 if r['tier']=='references'else 2 if r['tier']=='current'else 1
+  entry=routing.setdefault(obj,{'priority':t,'families':set(),'tier':r['tier']})
+  entry['families'].update(r['families'])
+  if t>entry['priority']:entry.update(priority=t,tier=r['tier'])
+ packs=Packs(directory,399_000_000,'final-')
+ for obj,entry in routing.items():
+  fs=entry['families'];family='data'if entry['tier']=='core'else next(iter(fs))if len(fs)==1 else'shared'if fs else'uncatalogued'
+  data=extra[obj]if obj in extra else payload(obj);assert packs.add(data,entry['tier'],family)==obj
+ packs.close()
+ for z in opened.values():z.close()
+ for name in index['packs']:(directory/name).unlink()
+ index.update(objects=packs.objects,packs=packs.packs,source_commit=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip(),nested_states_extracted=len([r for r in index['files'].values()if 'original_container'in r]))
+ index.pop('release_id',None);index['release_id']=sha(encoded(index));index_path.write_bytes(encoded(index))
+ import shutil;shutil.copy2(Path(__file__),directory/'modular_soundmatch.py')
+ print('FINALIZED',len(index['packs']),'packs; exact nested states',index['nested_states_extracted'],flush=True)
+
 def wanted(index,family,history=False):
  if family not in index['families']:raise ValueError('Unknown family: '+family)
  f=index['families'][family];selected=set(f['current'])|(set(f['history'])if history else set())
- return {h:r for h,r in index['files'].items()if r['tier']=='core'or h in selected or(history and r['tier']=='history'and r['kind']!='audio')}
+ return {h:r for h,r in index['files'].items()if r['tier']=='core'or h in selected or(history and r['tier']=='history'and r['kind']!='audio'and(not r['families']or family in r['families']))}
 
 def restore(index_path,dest,family,history=False):
  index=json.loads(index_path.read_bytes());records=wanted(index,family,history);dest.mkdir(parents=True,exist_ok=True);handles={};checked=set()
@@ -207,10 +288,12 @@ if __name__=='__main__':
   b.add_argument('family');b.add_argument('--history',action='store_true')
  b=s.add_parser('delta');b.add_argument('index',type=Path);b.add_argument('previous',type=Path);b.add_argument('output',type=Path)
  b=s.add_parser('apply');b.add_argument('archive',type=Path);b.add_argument('dest',type=Path)
+ b=s.add_parser('finalize');b.add_argument('index',type=Path);b.add_argument('backup',type=Path);b.add_argument('source',type=Path)
  a=p.parse_args()
  if a.action=='build':build(a.backup,a.database,a.source,a.dest,a.previous)
  elif a.action=='restore':restore(a.index,a.dest,a.family,a.history)
  elif a.action=='delta':delta(a.index,a.previous,a.output)
  elif a.action=='apply':apply_delta(a.archive,a.dest)
+ elif a.action=='finalize':finalize(a.index,a.backup,a.source)
  else:
   i=json.loads(a.index.read_bytes());rs=wanted(i,a.family,a.history);names=sorted({i['objects'][r['object']]['pack']for r in rs.values()});print(json.dumps([dict(name=n,**i['packs'][n])for n in names],indent=2))
