@@ -252,7 +252,8 @@ def refresh_core(index_path,backup,source):
   if h in index['files']:index['files'][h]['paths']=sorted(set(index['files'][h]['paths']+[name]));index['files'][h]['tier']='core'
   else:index['files'][h]=dict(sha256=h,bytes=len(data),paths=[name],object=h,encoding={'codec':'raw'},tier='core',families=[],kind='source')
   payloads[h]=data
- old_core={n for n,p in index['packs'].items()if p['tier']=='core'};handles={};packs=Packs(directory,399_000_000,'CORE-')
+ import uuid
+ old_core={n for n,p in index['packs'].items()if p['tier']=='core'};handles={};packs=Packs(directory,399_000_000,'CORE-'+uuid.uuid4().hex[:8]+'-')
  try:
   for obj in {r['object']for r in index['files'].values()if r['tier']=='core'}:
    if obj in payloads:data=payloads[obj]
@@ -305,12 +306,15 @@ def delta(index_path,previous_path,output):
  with zipfile.ZipFile(output,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=6)as z:
   for obj in objects:
    with zipfile.ZipFile(index_path.parent/index['objects'][obj]['pack'])as pack:z.writestr('objects/'+obj,pack.read('objects/'+obj))
-  z.writestr('delta.json',encoded({'schema':'skell.modular-delta.v1','base':previous.get('release_id',sha(encoded(previous))),'release_id':index['release_id'],'files':changed,'prior_paths':{p:old.get(p)for r in changed.values()for p in r['paths']},'removals':sorted(set(old)-{p for r in index['files'].values()for p in r['paths']}),'removed_assets_policy':'report only; preserve original history'}))
+  z.writestr('delta.json',encoded({'schema':'skell.modular-delta.v1','base_schema':previous.get('schema'),'base':previous.get('release_id',sha(encoded(previous))),'release_id':index['release_id'],'files':changed,'prior_paths':{p:old.get(p)for r in changed.values()for p in r['paths']},'removals':sorted(set(old)-{p for r in index['files'].values()for p in r['paths']}),'removed_assets_policy':'report only; preserve original history'}))
  print('DELTA',len(changed),'changed identities',output.stat().st_size,'bytes',flush=True)
 
 def apply_delta(archive,dest):
  with zipfile.ZipFile(archive)as z:
   d=json.loads(z.read('delta.json'));writes=[]
+  marker=dest/'modular-selection.json'
+  if d.get('base_schema')=='skell.modular-release.v1':
+   if not marker.exists()or json.loads(marker.read_bytes())['release_id']not in (d['base'],d['release_id']):raise ValueError('Delta base release differs')
   for h,r in d['files'].items():
    blob=z.read('objects/'+r['object'])
    if sha(blob)!=r['object']:raise ValueError('Delta object differs')
@@ -318,9 +322,12 @@ def apply_delta(archive,dest):
    if sha(data)!=h:raise ValueError('Delta identity differs')
    for name in r['paths']:
     p=safe(dest,name);old=d['prior_paths'][name]
+    if old is not None and not p.exists():raise ValueError('Missing base file: '+name)
     if p.exists()and sha(p.read_bytes())not in (old,h):raise ValueError('Dirty destination: '+name)
     writes.append((p,data))
   for p,data in writes:p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+  if marker.exists():
+   state=json.loads(marker.read_bytes());state['release_id']=d['release_id'];marker.write_bytes(encoded(state))
  print('APPLIED',len(writes),'paths; historical removals left untouched')
 
 if __name__=='__main__':

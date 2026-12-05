@@ -20,6 +20,8 @@ def test_delta_refuses_dirty_and_preserves_unrelated(tmp_path):
  dest=tmp_path/'restored';dest.mkdir();(dest/'settings.json').write_bytes(b'old');(dest/'history').write_bytes(b'keep');h=sha(b'new');z=tmp_path/'delta.zip'
  with zipfile.ZipFile(z,'w')as f:
   f.writestr('objects/'+h,b'new');f.writestr('delta.json',encoded({'files':{h:{'object':h,'encoding':{'codec':'raw'},'paths':['settings.json']}},'prior_paths':{'settings.json':sha(b'old')}}))
+ (dest/'settings.json').unlink()
+ with pytest.raises(ValueError,match='Missing base'):apply_delta(z,dest)
  (dest/'settings.json').write_bytes(b'dirty')
  with pytest.raises(ValueError,match='Dirty'):apply_delta(z,dest)
  (dest/'settings.json').write_bytes(b'old');apply_delta(z,dest);assert (dest/'settings.json').read_bytes()==b'new'and(dest/'history').read_bytes()==b'keep'
