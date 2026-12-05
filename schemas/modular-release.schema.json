@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private modular Sound Match release",
+  "type": "object",
+  "required": ["schema", "release_id", "files", "objects", "packs", "families", "backup_sha256", "dependencies"],
+  "properties": {
+    "schema": {"const": "skell.modular-release.v1"},
+    "release_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "backup_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "files": {"type": "object", "additionalProperties": {"type": "object", "required": ["sha256", "paths", "object", "encoding", "tier"]}},
+    "objects": {"type": "object", "additionalProperties": {"type": "object", "required": ["pack", "bytes"]}},
+    "packs": {"type": "object", "additionalProperties": {"type": "object", "required": ["tier", "family", "bytes", "sha256"]}},
+    "families": {"type": "object"},
+    "dependencies": {"type": "object"}
+  }
+}
