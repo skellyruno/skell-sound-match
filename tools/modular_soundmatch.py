@@ -142,6 +142,7 @@ An incremental ZIP is generated with `delta NEW_INDEX PREVIOUS_INDEX OUTPUT.zip`
 ''')
   import shutil;shutil.copy2(Path(__file__),dest/'modular_soundmatch.py')
   print('BUILT',len(records),'unique files',len(packs.packs),'packs','FLAC',converted,flush=True)
+ finalize(dest/'release-index.json',backup,source)
  if previous:delta(dest/'release-index.json',previous,dest/'INCREMENTAL.zip')
 
 def finalize(index_path,backup,source):
@@ -269,8 +270,27 @@ def refresh_core(index_path,backup,source):
  index['objects']={h:r for h,r in index['objects'].items()if r['pack']not in old_core};index['objects'].update(packs.objects);index['packs'].update(packs.packs)
  index['source_commit']=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip();index.pop('release_id',None);index['release_id']=sha(encoded(index));index_path.write_bytes(encoded(index))
  import shutil;shutil.copy2(Path(__file__),directory/'modular_soundmatch.py');print('CORE refreshed',sum(p['bytes']for p in packs.packs.values()),'bytes',flush=True)
+ seal_core(index_path)
+
+def seal_core(index_path):
+ """Embed bootstrap instructions and asset mapping without a circular self-hash."""
+ index=json.loads(index_path.read_bytes());directory=index_path.parent
+ mapping=json.loads(encoded(index));mapping.pop('release_id',None);mapping['schema']='skell.modular-core-map.v1'
+ for name,info in mapping['packs'].items():
+  if info['tier']=='core':info.update(sha256=None,bytes=None)
+ mapping['integrity']='Use external release-index.json / SHA256SUMS for final CORE checksum; original/object hashes are preserved here.'
+ for name,info in index['packs'].items():
+  if info['tier']!='core':continue
+  with zipfile.ZipFile(directory/name,'a',compression=zipfile.ZIP_DEFLATED,compresslevel=6)as z:
+   z.writestr('asset-manifest.json',encoded(mapping));z.writestr('modular_soundmatch.py',Path(__file__).read_bytes())
+   z.writestr('README.md','CORE contains current recipes, code, database and evaluators as hash-addressed objects. Use accompanying release-index.json for final ZIP checksums. Extract modular_soundmatch.py; run plan INDEX _core, then restore INDEX DEST _core. For audio use the requested family; add --history for archived comparisons. Scientific Python and pinned Quick4/JUCE caches are reused. asset-manifest.json omits the self-referential CORE hash. See external RESTORE.md for replay/delta commands. Private data: do not publish.\n')
+  data=(directory/name).read_bytes();info.update(bytes=len(data),sha256=sha(data))
+  if len(data)>=100_000_000:raise ValueError('CORE exceeded 100 MB')
+ index.pop('release_id',None);index['release_id']=sha(encoded(index));index_path.write_bytes(encoded(index))
 
 def wanted(index,family,history=False):
+ if index.get('schema')!='skell.modular-release.v1':raise ValueError('Use the external release-index.json')
+ if family=='_core':return {h:r for h,r in index['files'].items()if r['tier']=='core'}
  if family not in index['families']:raise ValueError('Unknown family: '+family)
  f=index['families'][family];selected=set(f['current'])|(set(f['history'])if history else set())
  return {h:r for h,r in index['files'].items()if r['tier']=='core'or h in selected or(history and r['tier']=='history'and r['kind']!='audio'and(not r['families']or family in r['families']))}
