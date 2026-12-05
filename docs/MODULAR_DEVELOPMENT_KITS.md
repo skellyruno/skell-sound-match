@@ -50,8 +50,43 @@ Incremental application checks expected old hashes before writing. A modular bas
 also requires its release marker; missing/modified base files are refused. An update
 is applied to its corresponding base workspace, not an arbitrary partial family.
 Generate a new index for each release and retain previous indexes for future deltas.
+After an update, plan against the new index again. A dependency promoted from
+history to CORE can require a newly selected pack even when its bytes are unchanged;
+the delta intentionally does not duplicate unchanged audio or models.
 
 Use frozen replay tools for actual audio/metric verification. A successfully built
 archive is not proof of matching. Missing assets and unverified scores remain as
 recorded in the database. Remote private publication still requires an approved
 destination; do not claim local packs are remotely retrievable.
+
+December 5 verification produced 63 packs totaling 2,243,104,318 bytes, with
+60,713,788-byte CORE and a 295,056,257-byte largest pack. The complete 7.89 GB
+backup remains unchanged. All final pack/object hashes, ZIP CRCs and payload
+uniqueness passed; original-file reconstruction passed, including 171 exact
+WAV/FLAC conversions. Seven nested states and four compact standalone recipes are
+retained; a required Myers full-chain delay model was promoted into CORE after
+selective replay exposed its incorrect historical routing.
+
+All 36 explicit retained selections reproduced from restored assets: 34 matched
+decoded PCM24 exactly; two paired mains differed by at most one PCM24 step
+(1.1920928955078125e-7), with recorded metrics within 0.001 and nominal/+6 dB
+peak checks passing. These are replay checks, not new sound-quality improvements.
+The 4,969,445-byte legacy-base delta applied successfully, contained no unchanged
+audio and preserved historical files. A same-release delta contained zero files.
+Sixteen packaging/restore regression tests passed. Aggregate non-sensitive facts
+are in `MODULAR_KIT_RELEASE_2026-12-05.json`; full identities/recipes stay private.
+
+The packaged source snapshot is `4dff36dca397d0c0944d7e085340f91f911f4d2c`.
+The supplemental portable evaluator `tools/replay_retained_stages.py` was also
+tested on the final restoration and is supplied beside the private index:
+
+```text
+python tools/replay_retained_stages.py RESTORED RELEASE_INDEX.json OUTPUT_DIRECTORY
+```
+
+Restore `myers`, `up` and `nobody` first. This evaluator renders their four retained
+modulation/full-chain selections from original inputs; it reads references only
+for the subsequent measurements. Thirty modern style/source replays use
+`tools/master_development_kit.py replay`; two paired main plans use
+`tools/replay_paired_transfer.py`. Free/missing indexed assets and unresolved
+historical associations remain recorded gaps. No new approvals are inferred.

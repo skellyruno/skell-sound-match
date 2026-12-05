@@ -1,5 +1,10 @@
 # Private master development kit — verified December 3, 2026
 
+December 5 update: the immutable full backup is now supplemented by verified
+selective family packs, a 60.7 MB CORE and a 4.97 MB incremental kit. See
+[modular restoration and results](MODULAR_DEVELOPMENT_KITS.md). Private upload is
+still pending explicit destination approval; local verification is complete.
+
 Continue draft PR #2 on `feature/deuce-v25-listening-approved-20261115`.
 R134–R140 were fast-forward synchronized and preserved; their historical experiments
 do not replace the frozen R132/R133 profiles. Source utility verification is pinned
