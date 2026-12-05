@@ -234,6 +234,9 @@ def refresh_core(index_path,backup,source):
   inv=json.loads(z.read('inventory.json'))['files'];versions=[]
   for name,r in inv.items():
    if name.startswith('preset-integration/licenses/')or name=='r123/private_workspace/recovery/R127/gridline/LICENSE':extra[name]=z.read('objects/'+r['sha256'])
+   # Compact standalone preset recipes are required state, not redundant audio containers.
+   if name.startswith('r123/private_workspace/')and name.endswith('.skellpreset')and r['bytes']<1_000_000:
+    extra[name]=z.read('objects/'+r['sha256']);index['backup_only'].pop(r['sha256'],None)
    if name.startswith('runtime_deps/')and name.endswith('.dist-info/METADATA'):
     text=z.read('objects/'+r['sha256']).decode('utf8',errors='replace');fields={k:v for k,v in re.findall(r'^(Name|Version): (.+)$',text,re.M)};versions.append(dict(fields,metadata_sha256=r['sha256']))
  extra['DEPENDENCIES.json']=encoded({'packages':versions,'reuse':'Existing verified scientific Python/Quick4/JUCE offline caches; no repeated runtime included','JUCE':'8.0.12','Quick4_offline_kit_sha256':'cd3e689c410cf4a7f6503659b0125a36c1c9e001f50b83fa29a2244d943307a6'})
