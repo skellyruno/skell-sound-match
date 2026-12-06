@@ -1,0 +1,34 @@
+{
+  "schema": "skell.modular-public-summary.v1",
+  "date": "2026-12-05",
+  "source_snapshot": "4dff36dca397d0c0944d7e085340f91f911f4d2c",
+  "packs": 63,
+  "pack_bytes": 2243104318,
+  "core_bytes": 60713788,
+  "largest_pack_bytes": 295056257,
+  "families": 25,
+  "original_identities": 2561,
+  "stored_payloads": 2549,
+  "wav_flac_exact_conversions": 171,
+  "nested_states_recovered": 7,
+  "incremental_bytes": 4969445,
+  "unchanged_audio_in_delta": 0,
+  "verification": {
+    "all_final_pack_checksums_crc_payload_uniqueness_pass": true,
+    "original_reconstruction_pass": true,
+    "retained_results_reproduced": 36,
+    "decoded_pcm24_exact_results": 34,
+    "paired_mains_max_sample_difference": 1.1920928955078125e-07,
+    "metrics_tolerance": 0.001,
+    "nominal_and_plus6_peak_checks_pass": true,
+    "packaging_regression_tests_passed": 16
+  },
+  "dependencies": "Existing pinned Quick4/JUCE and scientific Python cache reused",
+  "privacy": "Audio, fitted recipes and full identity manifests excluded from public Git; remote private upload pending explicit destination approval",
+  "limitations": [
+    "No new DSP or listening approvals",
+    "Free and previously missing indexed assets remain unavailable",
+    "Some historical associations remain unresolved",
+    "Two paired main replays are not sample-exact: maximum one PCM24 step"
+  ]
+}
