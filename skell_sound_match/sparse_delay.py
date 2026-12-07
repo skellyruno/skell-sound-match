@@ -36,8 +36,14 @@ class SparseDelay:
             raise ValueError('invalid sparse delay recipe')
         return c
 
-    def render(self,x,rate):
-        c=self.checked();x=_audio(x,rate);a=basis(x,rate)
+    def render(self,x,rate,*,native=None):
+        """Use explicit Core native renderer when supplied; preserve legacy replay by default."""
+        c=self.checked();x=_audio(x,rate)
+        if native is not None:
+            from ._shared_match.native_echo import NativeSparseEcho
+            if not isinstance(native,NativeSparseEcho):raise ValueError("Expected verified Core sparse echo renderer")
+            return native.render(x,int(rate),recipe_rate=int(self.rate),lags=self.lags,matrix=c)
+        a=basis(x,rate)
         lags=[int(round(k*rate/self.rate)) for k in self.lags]
         return sum(shifted(a,k)@c[i*4:(i+1)*4] for i,k in enumerate(lags)).astype('float32')
 
