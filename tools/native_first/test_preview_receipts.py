@@ -15,7 +15,7 @@ class PreviewReceipts(unittest.TestCase):
         self.raw = b'test fixture only; consumer validates archive'
         self.hash = hashlib.sha256(self.raw).hexdigest()
         (self.root/'winner.skellpreset').write_bytes(self.raw)
-        self.receipt = {'schema':'skell.native-package-research-receipt.v1', 'status':'research_candidate_only', 'production_approved':False,'selected_sha256':self.hash,'selected_late':{'score':1.0},'candidates':[{'sha256':self.hash,'status':'safe_research','nominal_peak_dbtp':-2,'stress_peak_dbtp':-1.3}]}
+        self.receipt = {'schema':'skell.native-package-research-receipt.v1', 'status':'research_candidate_only', 'production_approved':False,'sample_rate':44100,'selected_sha256':self.hash,'selected_late':{'score':1.0},'candidates':[{'sha256':self.hash,'status':'safe_research','latency_frames':128,'nominal_peak_dbtp':-2,'stress_peak_dbtp':-1.3}]}
         self.spec = dict(id='trial_research', artistId='trial', artist='Trial', title='Research', type='main', pair='trial', receipt=str(self.root/'receipt.json'))
         self.out = self.root/'out'
 
@@ -37,6 +37,14 @@ class PreviewReceipts(unittest.TestCase):
                 self.receipt.update(status=status,production_approved=approved)
                 self.receipt['candidates'][0]['stress_peak_dbtp']=peak
                 with self.assertRaises(ValueError):self.run_prepare()
+                self.assertFalse(self.out.exists())
+
+    def test_excessive_or_missing_latency_rejected(self):
+        for frames, rate in [(133,44100),(128,32000),(144,48000),(None,44100),(0,None)]:
+            with self.subTest(frames=frames,rate=rate):
+                self.receipt['sample_rate'] = rate
+                self.receipt['candidates'][0]['latency_frames'] = frames
+                with self.assertRaises(ValueError): self.run_prepare()
                 self.assertFalse(self.out.exists())
 
     def test_changed_winner(self):

@@ -9,6 +9,8 @@ import math
 from pathlib import Path
 import tempfile
 
+from latency_policy import require_low_latency
+
 
 def prepare(base, specs, output):
     out = Path(output).resolve()
@@ -37,6 +39,7 @@ def prepare(base, specs, output):
             if any(not math.isfinite(records[0][k]) or records[0][k] > -1
                    for k in ('nominal_peak_dbtp','stress_peak_dbtp')):
                 raise ValueError('Peak gate failed')
+            require_low_latency(records[0].get('latency_frames'), receipt.get('sample_rate'))
             if not math.isfinite(receipt['selected_late']['score']):
                 raise ValueError('Missing late score')
             key = spec['id']

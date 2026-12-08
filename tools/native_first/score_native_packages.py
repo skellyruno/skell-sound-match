@@ -19,6 +19,8 @@ import zipfile
 import numpy as np
 import soundfile as sf
 
+from latency_policy import require_low_latency
+
 
 HEX = re.compile(r'[0-9a-f]{64}\Z')
 REV = re.compile(r'[0-9a-f]{40}\Z')
@@ -76,6 +78,7 @@ def native_render(renderer, renderer_hash, preset, preset_hash, dry, output, rat
     match = re.search(r'removed latency (\d+) samples \| frames (\d+)', result.stdout)
     if not match or int(match[2]) != frames or int(match[1]) > 65536:
         raise RuntimeError('Missing or invalid native alignment receipt')
+    require_low_latency(int(match[1]), rate)
     pinned(renderer, renderer_hash)
     pinned(preset, preset_hash)
     pinned(dry, input_hash)

@@ -111,6 +111,16 @@ class NativeCampaign(unittest.TestCase):
         self.assertFalse(native.improves({'score':.5,'gain_to_match_db':-.8},{'score':.8,'gain_to_match_db':.1}))
         self.assertTrue(native.improves({'score':.5,'crest_error_db':1.05},{'score':.8,'crest_error_db':1}))
 
+    def test_excessive_latency_rejected_without_winner(self):
+        self.renderer.write_text(FAKE.replace('latency 20 samples', 'latency 133 samples'))
+        self.manifest['renderer_sha256'] = native.digest(self.renderer)
+        self.manifest['candidates'] = self.manifest['candidates'][:1]
+        self.manifest['baseline_sha256'] = self.manifest['candidates'][0]['sha256']
+        r = self.run_campaign()
+        self.assertEqual(r['status'], 'baseline_not_verified')
+        self.assertIn('below 3 ms', r['candidates'][0]['reason'])
+        self.assertFalse((self.output/'winner.skellpreset').exists())
+
     def test_wrong_renderer_hash(self):
         self.manifest['renderer_sha256']='0'*64
         with self.assertRaises(ValueError):self.run_campaign()
