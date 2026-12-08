@@ -20,6 +20,7 @@ import numpy as np
 import soundfile as sf
 
 from latency_policy import require_low_latency
+from native_stereo_guard import compare as compare_stereo
 
 
 HEX = re.compile(r'[0-9a-f]{64}\Z')
@@ -148,6 +149,9 @@ def run(manifest, output, *, features=None, score=None, peak=None):
     if 'baseline_sha256' not in manifest:
         raise ValueError('Declare retained native baseline hash or null for a new target')
     baseline_hash = manifest['baseline_sha256']
+    stereo_guard = manifest.get('stereo_guard', False)
+    if type(stereo_guard) is not bool or (stereo_guard and baseline_hash is None):
+        raise ValueError('Stereo guard requires a retained native baseline')
     if baseline_hash is not None and baseline_hash not in seen:
         raise ValueError('Retained native baseline must be included')
     output = Path(output).resolve()
@@ -183,9 +187,23 @@ def run(manifest, output, *, features=None, score=None, peak=None):
         if baseline_hash is None:
             selected = min(eligible, default=None, key=lambda v: v[0])
         elif baseline is not None:
-            selected = min((v for v in eligible if v[2] != baseline_hash and all(
-                improves(v[4]['scores'][k], baseline[4]['scores'][k]) for k in ('train', 'development'))),
-                default=None, key=lambda v: v[0])
+            contenders = [v for v in eligible if v[2] != baseline_hash and all(
+                improves(v[4]['scores'][k], baseline[4]['scores'][k]) for k in ('train', 'development'))]
+            if stereo_guard:
+                old, _ = audio(baseline[3], sr, len(source))
+                def region(x, k):
+                    a, b = windows[k]
+                    return x[round(a*sr):round(b*sr)]
+                passing = []
+                for v in contenders:
+                    candidate, _ = audio(v[3], sr, len(source))
+                    diagnostics = {k: compare_stereo(region(ref,k),region(old,k),region(candidate,k),sr)
+                                   for k in ('train','development')}
+                    v[4]['stereo_guard'] = diagnostics
+                    if all(d['passes'] for d in diagnostics.values()):
+                        passing.append(v)
+                contenders = passing
+            selected = min(contenders, default=None, key=lambda v: v[0])
         pinned(dry, manifest['dry_sha256'])
         pinned(target, manifest['target_sha256'])
         pinned(renderer, manifest['renderer_sha256'])
@@ -194,7 +212,7 @@ def run(manifest, output, *, features=None, score=None, peak=None):
                        declared_core_revision=manifest['core_revision'], dry_sha256=manifest['dry_sha256'],
                        target_sha256=manifest['target_sha256'], take_id=manifest['take_id'], target_stage=manifest['target_stage'],
                        sample_rate=sr, frames=len(source), bpm=bpm, windows=windows, candidates=results,
-                       baseline_sha256=baseline_hash, independent_validation=False, production_approved=False)
+                       baseline_sha256=baseline_hash, stereo_guard_enabled=stereo_guard, independent_validation=False, production_approved=False)
         # Publish only complete research evidence in a newly-created directory.
         out = w / 'receipt'
         out.mkdir()
@@ -211,6 +229,10 @@ def run(manifest, output, *, features=None, score=None, peak=None):
             passes_late = math.isfinite(float(late['score']))
             if baseline is not None:
                 passes_late &= improves(late, receipt['baseline_late'])
+                if stereo_guard:
+                    diagnostic = compare_stereo(region(ref,'late'),region(old_audio,'late'),region(y,'late'),sr)
+                    receipt['selected_late_stereo_guard'] = diagnostic
+                    passes_late &= diagnostic['passes']
             # Later data can veto selection but cannot select another contender.
             if passes_late:
                 pinned(p, h)

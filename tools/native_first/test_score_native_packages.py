@@ -87,6 +87,30 @@ class NativeCampaign(unittest.TestCase):
         self.assertEqual(r['status'],'research_candidate_only')
         self.assertEqual(r['selected_sha256'],self.manifest['candidates'][0]['sha256'])
 
+    def test_stereo_guard_vetoes_scalar_improvement(self):
+        self.renderer.write_text(FAKE.replace("elif p['name']=='close': x*=.5",
+            "elif p['name']=='close': x*=.5; x[:,1]*=-1"))
+        # In-phase stereo target makes the polarity regression unambiguous.
+        x, sr = sf.read(self.dry, dtype='float32')
+        x[:,1] = x[:,0]
+        sf.write(self.dry,x,sr,subtype='FLOAT')
+        sf.write(self.ref,x*.5,sr,subtype='FLOAT')
+        self.manifest.update(renderer_sha256=native.digest(self.renderer),
+            dry_sha256=native.digest(self.dry),target_sha256=native.digest(self.ref),
+            baseline_sha256=self.manifest['candidates'][1]['sha256'],stereo_guard=True)
+        self.manifest['candidates'] = self.manifest['candidates'][:2]
+        r=self.run_campaign()
+        self.assertEqual(r['status'],'retained_baseline')
+        self.assertFalse(r['candidates'][0]['stereo_guard']['development']['passes'])
+        self.assertFalse((self.output/'winner.skellpreset').exists())
+
+    def test_stereo_guard_allows_gain_only_improvement(self):
+        self.manifest.update(baseline_sha256=self.manifest['candidates'][1]['sha256'],stereo_guard=True)
+        self.manifest['candidates'] = self.manifest['candidates'][:2]
+        r=self.run_campaign()
+        self.assertEqual(r['status'],'research_candidate_only')
+        self.assertTrue(r['selected_late_stereo_guard']['passes'])
+
     def test_unverified_baseline_protects_winner(self):
         self.manifest['baseline_sha256']=self.manifest['candidates'][3]['sha256']
         r=self.run_campaign()
