@@ -1,0 +1,17 @@
+# R175 — seven remaining historical chains restored
+
+Owner direction: original winning chains, no refit, one shared engine under 3ms. R174 main candidates preserved. Exact local overlay adds bounded native model v5 serial/parallel cascade, original R143/R144/R145/R146/R151 envelope, blend, sparse echo, original Flangus clock and finishing controls. No second candidate renderer. Original offline replay is an oracle only. Core/Preset source changes are tested local overlays, not yet committed.
+
+| Stage | Prior native | Historical | R175 | PDC at 44.1k | Stress dBTP |
+|---|---:|---:|---:|---:|---:|
+| Poor Main | 1.777491 | .829849 | .827942 | 128 | -1.289825 |
+| Lonely Chorus | 3.061936 | .992858 | 1.008787 | 128 | -1.102622 |
+| Lonely Full | 3.521883 | .970705 | .990356 | 128 | -1.263570 |
+| SUWOO Flangus | 2.544350 | 1.121485 | 1.126689 | 64 | -1.093945 |
+| SUWOO Full | 2.481659 | 1.087014 | 1.087016 | 64 | -1.102365 |
+| Passionate Flangus | 2.282496 | 1.562746 | 1.566936 | 128 | -1.057495 |
+| Passionate Full | 2.172364 | 1.100580 | 1.203829 | 128 | -1.285991 |
+
+15 actual package trials, seven selected stress-safe research candidates. Six restored offline oracle cascades reproduce recorded scores; five sample-exact, Lonely Chorus recovered from PCM24 audition with max sample delta 1.192093e-7. Passionate Full original R153 centered spectral oracle exact, native port currently pre-spectral (historical pre-spectral score 1.207521). New native nine of ten historical scores within 3% including three R174 mains, not sample-exact offline waveform parity. Original raw coefficients kept, centered EQ replaced by minimum-phase equivalents, guards selected by stress safety not late score. All ten selected packages final renderer replay bit-exact across 10,460,592 stereo frames, actual state/restore/live/non-realtime delta zero. Six-rate portable serial latency, reset, finite, allocation and UBSan passed (dummy modulation for isolated test, actual processor tests real Mod). Initial oracle namespace collision corrected; old single-stage smoke incorrectly expected zero cascade latency, test updated to independently sum graph leads. New renderer compiled and final test-only rebuild succeeded. Flangus zero-input preroll/reset cost and sustained CPU not qualified. Strict component gates still veto production; no independent take/Windows VST3/physical DAW test. No approved preset, bank, automation, or main branch changed.
+
+Private verified checkpoint Skell_Sound_Match_R175_native_first_checkpoint.zip SHA256 0bbd523d06ff91790cae5a39508e7c24dd45f4083e107978cffe2ef600aa41b1; ten-preset bundle SHA256 c4c84cf8f22855d7de9489a10100d948bf3924399491aebe48f0f239ff5b6b2d; results SHA256 d6045c57dd66d69ca53b6dc5df7ba1813a9cf6e2d8601e846af22ec7a6db1326. Renderer SHA256 e073e410ea7235f8063ebd513bed64e58631bc59afe23aff2ffccf185d6c0c98. Exact general-source blob IDs: HistoricalCascade.h 190e05ac6c8545357dc9aaa924f7f8ba4149508d; MatchedHistoricalModel.h e1a97e6533c644b7de385542fcf4da9d091d22f5; NativeMatchedVocalDSP.h 8bfd5f344eae4f27aca3e5bcff8e7bec53721efe; NativeMatchedVocalDSP.cpp 820af77c68da8976d380c7e6430d8d34f70ad14c; NativeMatchedVocalSerialization.h 9ba107600c4a9776e0e432b775f4331c3c5f7284; renderer smoke test e42a564ad150c43a47bb7f57b6ad4e30bf974f34. No private data in Git. Next integrate exact source into existing drafts, implement causal R153 spectral finish and qualify all ten; no further weaker-model refits.
