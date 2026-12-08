@@ -16,17 +16,19 @@ template<std::size_t P=256> class PartitionedIR {
  static constexpr std::size_t N=2*P, B=P+1;
  using Frame=std::array<C,N>;
  using Half=std::array<C,B>;
- std::array<float,P> head{}, history{}, input{}, tail{}, overlap{};
+ std::array<float,P> head{}, input{}, tail{}, overlap{};
+ std::array<float,2*P> history{};
  std::array<C,N/2> twiddle{};
  std::array<std::size_t,N> reverse{};
  Frame frame{};
  std::vector<Half> kernels, spectra;
  std::size_t pos=0, write=0, ring=0, ready=0, headCount=0;
+ static C multiply(C a,C b) noexcept {return {a.real()*b.real()-a.imag()*b.imag(),a.real()*b.imag()+a.imag()*b.real()};}
  void fft(Frame& a,bool inverse) noexcept {
   for(std::size_t i=0;i<N;++i)if(i<reverse[i])std::swap(a[i],a[reverse[i]]);
   for(std::size_t len=2;len<=N;len*=2){auto step=N/len;
    for(std::size_t j=0;j<len/2;++j){auto w=twiddle[j*step];if(inverse)w=std::conj(w);
-    for(std::size_t i=j;i<N;i+=len){auto u=a[i],v=a[i+len/2]*w;a[i]=u+v;a[i+len/2]=u-v;}
+    for(std::size_t i=j;i<N;i+=len){auto u=a[i],v=multiply(a[i+len/2],w);a[i]=u+v;a[i+len/2]=u-v;}
    }
   }
   if(inverse)for(auto& v:a)v*=1.f/static_cast<float>(N);
@@ -36,8 +38,8 @@ template<std::size_t P=256> class PartitionedIR {
   for(std::size_t i=0;i<P;++i){frame[i]={input[i],0};frame[i+P]={};}
   fft(frame,false);auto& slot=spectra[ring];std::copy_n(frame.begin(),B,slot.begin());
   ready=std::min(ready+1,kernels.size());frame.fill({});
-  for(std::size_t j=0;j<ready;++j){const auto& x=spectra[(ring+kernels.size()-j)%kernels.size()];const auto& h=kernels[j];
-   for(std::size_t k=0;k<B;++k)frame[k]+=x[k]*h[k];
+  for(std::size_t j=0;j<ready;++j){const auto& x=spectra[ring>=j?ring-j:ring+kernels.size()-j];const auto& h=kernels[j];
+   for(std::size_t k=0;k<B;++k)frame[k]+=multiply(x[k],h[k]);
   }
   frame[0]={frame[0].real(),0};frame[P]={frame[P].real(),0};
   for(std::size_t k=1;k<P;++k){frame[N-k]=std::conj(frame[k]);}
@@ -64,11 +66,14 @@ public:
  void reset() noexcept {history.fill(0);input.fill(0);tail.fill(0);overlap.fill(0);pos=write=ring=ready=0;}
  float process(float sample) noexcept {
   if(!std::isfinite(sample))sample=0;
-  history[write]=sample;input[pos]=sample;
-  float sum=0;const auto first=std::min(headCount,write+1);
-  for(std::size_t k=0;k<first;++k)sum+=head[k]*history[write-k];
-  for(std::size_t k=first;k<headCount;++k)sum+=head[k]*history[P+write-k];
-  sum+=tail[pos];write=(write+1)&(P-1);
+  history[write]=history[write+P]=sample;input[pos]=sample;
+  // Contiguous reverse history, eight independent sums for SIMD-friendly
+  // reduction. Coefficient order differs only in float summation rounding.
+  std::array<float,8> lanes{};std::size_t k=0;
+  for(;k+8<=headCount;k+=8)for(std::size_t j=0;j<8;++j)lanes[j]+=head[k+j]*history[write+k+j];
+  float sum=(lanes[0]+lanes[1])+(lanes[2]+lanes[3])+(lanes[4]+lanes[5])+(lanes[6]+lanes[7]);
+  for(;k<headCount;++k)sum+=head[k]*history[write+k];
+  sum+=tail[pos];write=(write+P-1)&(P-1);
   if(++pos==P){pos=0;finishBlock();}
   return sum;
  }

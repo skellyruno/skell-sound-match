@@ -22,9 +22,10 @@ template<std::size_t P> class StereoPartitionedIR {
  std::array<std::vector<Spectrum>,2> spectra;
  std::array<C,N/2> twiddle{};std::array<std::size_t,N> reverse{};Frame frame{};
  std::size_t pos=0,write=0,ring=0,ready=0,count=0,headCount=0,firstPartition=0;
+ static C multiply(C a,C b)noexcept{return {a.real()*b.real()-a.imag()*b.imag(),a.real()*b.imag()+a.imag()*b.real()};}
  void fft(bool inverse) noexcept {
   for(std::size_t i=0;i<N;++i)if(i<reverse[i])std::swap(frame[i],frame[reverse[i]]);
-  for(std::size_t len=2;len<=N;len*=2){const auto step=N/len;for(std::size_t j=0;j<len/2;++j){auto w=twiddle[j*step];if(inverse)w=std::conj(w);for(std::size_t i=j;i<N;i+=len){auto u=frame[i],v=frame[i+len/2]*w;frame[i]=u+v;frame[i+len/2]=u-v;}}}
+  for(std::size_t len=2;len<=N;len*=2){const auto step=N/len;for(std::size_t j=0;j<len/2;++j){auto w=twiddle[j*step];if(inverse)w=std::conj(w);for(std::size_t i=j;i<N;i+=len){auto u=frame[i],v=multiply(frame[i+len/2],w);frame[i]=u+v;frame[i+len/2]=u-v;}}}
   if(inverse)for(auto& v:frame)v*=1.f/float(N);
  }
  void save(Spectrum& s)noexcept{for(std::size_t k=0;k<B;++k){s.re[k]=frame[k].real();s.im[k]=frame[k].imag();}}
