@@ -1,0 +1,19 @@
+# R165 — native-first actual processor campaign
+
+Owner rule: one engine, one optimization process, one winning preset. Keep all approved identities and historical winners protected. No secondary DSP reconstruction. This directory only proposes, stages, renders through the actual processor, and scores using the existing canonical metric.
+
+## Tools
+Run from the Sound Match repository root with PYTHONPATH=. and Python dependencies installed.
+- native_package_sweep.py: immutable bank -> bounded native-only package candidates and checksum ledger.
+- prepare_native_campaign.py: bind an exact bank entry to a verified renderer receipt and explicit same-take dry/target pair.
+- native_recipe_refine.py: optional train-only native module-59 post-EQ/compressor proposals derived from an actual baseline render. No alternate DSP.
+- score_native_packages.py: actual --preview-preset subprocess, hash and geometry checks, separate train/development/late windows, nominal and +6 dB estimated true-peak gate (-1 dBTP), incumbent protection, exact package-byte research receipt. Never fallback or promote to production. The supplied build receipt must be independently verified.
+- PYTHONPATH=. python -m unittest discover -s tools/native_first -p 'test_*.py' : orchestration protocol tests (synthetic stand-ins, not DSP).
+
+## Recover the real renderer without cloning
+Check current active draft heads and AGENTS.md, newest Quick4 offline kit, SDK and QA assets. Use GitHub Actions artifact listing and download_workflow_artifact on the exact Preset revision if network clone is unavailable; verify artifact digest, PLUGIN_COMMIT and DEPENDENCIES. R165 used source cache artifact 16124129021, SHA256 d53e616fa2ab2c6d99c3b1d8fcb0c4c8369bc11fec899403c94e03a8a264afda. The Linux UI renderer is not the audio preview executable. Build SkellPresetAlchemistRender with SKELL_PRESET_ALCHEMIST_RENDERER=ON, FETCHCONTENT_FULLY_DISCONNECTED=ON, pinned source folders including matched-core and matched-gridline, offline SDK overlay, and JUCE 8.0.12. Diagnostic build Release -O1, original shared DSP flags unchanged. Exact scored processor source 695716b63e4134c9806944b8854db0d6d2b113df, matched Core ea87e7896b7189289bd363798310f3364f48ff3f. Renderer SHA256 02893d6f24de1462ec97c429cd7f26d7bafe71aa9d71ff6855f938a6feb66026. Preserve private checkpoint binary and evidence. Rebuild/revalidate if revision changes.
+
+## Evidence and limits
+17/17 orchestration tests passed. 41 verified bank payloads; 721 unscored bounded variants prepared. Ten original same-take stage pairs verified; only Lonely Main and Poor Main bound to existing native research presets this round. 60 actual package evaluations (58 distinct packages, 56 challengers, 120 nominal/stress render invocations). 30 evaluations passed peak/latency gates, 30 rejected. Both incumbents retained: late canonical scores 2.364902 and 1.777491 reproduced R156 exactly to six decimals. Neither fixed control nor train-only recipe sweep qualified a replacement. Historical offline scores remain separate. Actual processor state/live/non-realtime smoke tests on the two retained packages and a drive-enabled test passed with zero sample difference, PDC 0/0/20 samples respectively. Smoke assertion fixed on Preset draft be5b1a8888c44120cf1b2379a9abb37e139d51e3 (test-only, rebased onto concurrent draft update; full build of new head not verified). No DAW/Windows build or independent vocal validation. No new production winner or cache changes. All private recordings, packages and coefficients remain outside Git.
+
+Next: bind the other 39 existing catalog rows to verified original references; construct real native packages for eight newer stages without native seeds. Optimize multi-parameter sound and level safely, using actual shared renderer only. Integrate Live Match and verify plugin import, automation and timing in FL Studio. Preserve every incumbent and reject unqualified replacements.
