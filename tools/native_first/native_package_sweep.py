@@ -8,43 +8,16 @@ import argparse
 import base64
 import copy
 import hashlib
-import io
 import json
 import math
 from pathlib import Path
 import re
 import tempfile
-import zipfile
+from native_package_io import decode, encode
 
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
-
-
-def encode(doc):
-    b = io.BytesIO()
-    with zipfile.ZipFile(b, 'w') as z:
-        z.writestr(zipfile.ZipInfo('preset.json', (2026, 12, 7, 0, 0, 0)),
-                   json.dumps(doc, separators=(',', ':'), allow_nan=False),
-                   compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    return b.getvalue()
-
-
-def decode(raw):
-    if len(raw) > 8_000_000:
-        raise ValueError('Oversized preset')
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        if z.namelist() != ['preset.json'] or z.getinfo('preset.json').file_size > 8_000_000:
-            raise ValueError('Unexpected archive contents')
-        d = json.loads(z.read('preset.json'))
-    slots = d.get('chain', [])
-    if d.get('schemaVersion') != 2 or len(slots) != 16 or [s.get('slotId') for s in slots] != list(range(16)):
-        raise ValueError('Invalid rack identities')
-    if any(type(s.get('type')) is not int or not 0 <= s['type'] < 60 or s['type'] in (12, 58) for s in slots):
-        raise ValueError('Only native rack packages are eligible')
-    if d.get('originalFlMixer') or any(s.get(k) for s in slots for k in ('hostBundle', 'hostClass', 'hostState', 'originalFLState', 'originalFLId')):
-        raise ValueError('External/original-FL state is not eligible')
-    return d
 
 
 def number(v, lo, hi):

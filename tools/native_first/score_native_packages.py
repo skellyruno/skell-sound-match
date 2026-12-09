@@ -14,11 +14,11 @@ import re
 import shutil
 import subprocess
 import tempfile
-import zipfile
 
 import numpy as np
 import soundfile as sf
 
+from native_package_io import MAX_ARCHIVE, decode as decode_package
 from latency_policy import require_low_latency
 from native_stereo_guard import compare as compare_stereo
 
@@ -40,23 +40,9 @@ def pinned(path, expected):
 
 
 def package_check(p):
-    if p.suffix.lower() != '.skellpreset' or p.stat().st_size > 8_000_000:
+    if p.suffix.lower() != '.skellpreset' or not 0 < p.stat().st_size <= MAX_ARCHIVE:
         raise ValueError('Expected bounded native preset package')
-    with zipfile.ZipFile(p) as z:
-        if z.namelist() != ['preset.json'] or z.getinfo('preset.json').file_size > 8_000_000:
-            raise ValueError('Expected exactly one native preset.json')
-        doc = json.loads(z.read('preset.json'))
-    slots = doc.get('chain')
-    if doc.get('schemaVersion') != 2 or not isinstance(slots, list) or len(slots) != 16:
-        raise ValueError('Expected schemaVersion 2 and 16 rack slots')
-    if [s.get('slotId') for s in slots] != list(range(16)):
-        raise ValueError('Invalid rack slot order')
-    # Refuse hosted/native-FL state before invoking the processor (import may
-    # instantiate external code). Keep the actual decoder as the final authority.
-    if any(type(s.get('type')) is not int or not 0 <= s['type'] < 60 or s['type'] in (12, 58) for s in slots):
-        raise ValueError('Only native rack packages are eligible')
-    if doc.get('originalFlMixer') or any(s.get(k) for s in slots for k in ('hostBundle', 'hostClass', 'hostState', 'originalFLState', 'originalFLId')):
-        raise ValueError('External/original-FL state is not eligible')
+    decode_package(p.read_bytes())
 
 
 def audio(path, expected_rate=None, expected_frames=None):
