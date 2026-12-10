@@ -59,3 +59,29 @@ Nine incumbent stages pass the -1 dBTP safety gate. Passionate Flangus has only 
 
 Private incremental checkpoint `Skell_Sound_Match_R214_private_checkpoint.zip`, SHA-256 `83a97d8d43274b5f4c3b0db14275081955149319f8d86dbc7f92a24c7bba3853`, 48,563 bytes, contains replay script, full private results, and the research package, without raw recordings. No private coefficients or audio committed. No source DSP changes, new Windows build, UI changes, sustained CPU or independent recording checks. Wobbly/Uhhuh and approved bank untouched. Zero of ten independently qualified; preserve draft. Priority remains a true native Main-feed/return comparison for Passionate and SUWOO, recovery of high-rate CPU headroom, Lonely dynamics, and new frozen same-source captures.
 
+
+
+## R215 — 1.5 ms native latency research (2026-12-10)
+
+Owner target is now <=1.5 ms algorithmic latency, without a separate high-latency quality mode or changing approved sounds. Reused R213 renderer SHA-256 556580b027f28cf4e8099c0e4594b48c5878d5a9ca6350449a18d650e6e36685 (Preset cdaf4e6, Core 1c75659), verified R214 checkpoint and existing Quick4/QA kit checksums. Four incumbent stages already report 64 samples at 44.1 kHz. The other six have 128 total samples, due to root lead or combined root and serial lead. No new source renderer compilation.
+
+Corrected native package transform removes pre-lead tap rows in actual Core [tap][basis][output] order; does not relabel PDC or move the surviving lags. An initial experimental script mistakenly assumed channel-major coefficients; its results are invalid and excluded from selection. The corrected public helper passed 14 local tests and reproduced the six corrected research package byte strings exactly. Original models untouched.
+
+| Stage | R214 later | Corrected 64-sample later | Corrected nominal/+6 dB dBTP | All archived stereo guards |
+|---|---:|---:|---|---|
+| Passionate Main | .751466 | .764676 | -2.016/-1.219 | No |
+| Passionate Flangus | .779180 | .791260 | -3.000/-1.130 | No |
+| Passionate Full | 1.112965 | 1.126610 | -3.629/-1.268 | No |
+| Lonely Chorus | .992367 | 1.084263 | -1.934/-1.269 | Yes |
+| Lonely Full | .982926 | 1.046283 | -2.551/-1.248 | Yes |
+| Poor Main | .799284 | .792672 | -1.816/-1.705 | No |
+
+All six actual processor outputs report 64 samples (1.451247 ms) and pass nominal/stressed peak gates. Passionate Main includes -0.35 dB fixed output headroom. These are opened archived windows, not independent validation, and none of the six simple truncations is promoted.
+
+**Causal predictive compensation:** for kind-1 root models only, use train-window input basis and regularized linear fitting to approximate the omitted pre-lead contribution using 96 available lag rows; adjust retained tap-major coefficients, then score the serialized native preset through the existing real processor. No alternate audio renderer or future audio required at playback. Nine proposals, three ridge strengths per family/stage; choose on development with stereo guards. Passionate Main has no strict qualified selection. Passionate Flangus ridge .001: .683375 train / .743524 development / .781689 later; Poor Main ridge .05: .726529 / 1.158887 / .794857. Both report 64 samples in nominal/stress/repeat, full stereo guards pass, output repeats bit-exact, +6 dB peaks -1.117233 / -1.704701 dBTP. Flangus later regresses by .002509 versus incumbent; Poor development regresses and exceeds .800. Keep both as research, not new approved winners.
+
+Actual Flangus predictive package replay of a two-second source excerpt at 32/44.1/48/88.2/96/192 kHz reports 46/64/70/128/139/279 samples respectively, finite output and correct sample rate/frame counts. Range 1.4375–1.458333 ms. This is not multi-rate full-song matching or host qualification. Short end-to-end wall times are mixed (e.g., 192 kHz ~0.985s incumbent vs ~1.208s candidate on this fixture); no CPU speedup is claimed. Existing sustained high-rate deadline failures remain open.
+
+**Other archived train/development trials:** four Passionate Main headroom/dynamic slope variants (best train .550172 but dev .830395 and component veto); four SUWOO Full root-slope variants (best train .905384, dev 2.365619; none qualified); three Passionate Full return-scale trials (best development 1.196787 with +20% return; train component veto); six Lonely Chorus/Full serial-trim trials (best dev 1.149980 / .760644 respectively, training gates fail); four Poor Main band strength trials (best dev 1.156852; no strict qualification). These are diagnostic parameter changes, not claimed new adaptive-air/return DSP. Do not select from the previously opened later windows. No independent dry/reference pairs recovered or evaluated in this run; 0/10 independently qualified.
+
+Private checkpoint Skell_Sound_Match_R215_low_latency_research.zip, 2,278,697 bytes, SHA-256 f1b0104a7d0d1ca27f6a4f41f2e994cae6910242f17d6d51e710670f2d7203b1: 63 entries, archive integrity passed; scripts, private preset trials, JSON receipts and public helper/tests, no raw audio. No new fitted values or packages in public Git. Approved bank, automation, Wobbly and Uhhuh untouched. Keep PR draft. Next: train-bounded Main dynamics and stereo-floor diagnostics, actual coherent Main-to-return routing, restore Lonely crest, qualify adaptive-air shared DSP and sustained high-rate CPU, independent same-source captures and physical FL Studio. No production migration until these gates pass.
