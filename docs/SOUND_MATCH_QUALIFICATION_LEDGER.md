@@ -36,3 +36,26 @@ R213 reproduced three archived later scores below 0.800; one of those candidates
 4. Require true peak, latency/PDC, state recall and sustained host playback checks, then verify the exact Windows build in FL Studio and get owner listening approval before preset integration.
 
 Source context for the Linux experiments: Preset `cdaf4e6`, matched Core `1c75659`, hosted Flangus `760dcc3`. The local research overlays are not present in the official Windows build. This document contains aggregate measurements only; private recordings, fitted coefficients, preset packages and binaries are excluded.
+
+
+## R214 — full current-processor replay and safety coverage (2026-12-10)
+
+Recovered the exact R213 private checkpoint (SHA-256 `df3be44ecb06def1d470629337b752224ab6e5f68648c2f87e620b45436575a5`), verified the preserved native renderer (`556580b027f28cf4e8099c0e4594b48c5878d5a9ca6350449a18d650e6e36685`, Preset `cdaf4e6`, Core `1c75659`), verified the Quick4 recovery archive's internal checksums and QA V3 archive hash, and matched the four private dry/reference recordings against all ten R213 source/target receipts. Replayed the exact incumbent packages, including the R213 research selections for Passionate and SUWOO Full. All 30 archived split scores matched to six decimal places; no new renderer or metric used. Full-file nominal and +6 dB input true peaks measured with the existing 16× estimate. Latency is reported by the processor at 44.1 kHz, not host round-trip latency.
+
+| Stage | Train | Development | Later | Nominal dBTP | +6 dB dBTP | PDC samples |
+|---|---:|---:|---:|---:|---:|---:|
+| Passionate Main | .632290 | .822731 | .751466 | -1.692975 | -0.871204 | 128 |
+| Passionate Flangus | .684618 | .745908 | .779180 | -3.002052 | -1.021635 | 128 |
+| Passionate Full | 1.148167 | 1.289388 | 1.112965 | -3.640087 | -1.280702 | 128 |
+| SUWOO Main | 1.141118 | .434142 | .956443 | -3.562063 | -1.349687 | 64 |
+| SUWOO Flangus | 1.108769 | .471300 | 1.126689 | -3.148820 | -1.249682 | 64 |
+| SUWOO Full | 1.205763 | 2.051427 | 1.069741 | -3.077881 | -1.249083 | 64 |
+| Lonely Main | .644405 | .997817 | .901666 | -2.066985 | -1.597405 | 64 |
+| Lonely Chorus | .858971 | 1.206078 | .992367 | -1.918166 | -1.224154 | 128 |
+| Lonely Full | 1.748684 | .824190 | .982926 | -2.539514 | -1.240556 | 128 |
+| Poor Main | .735945 | 1.153311 | .799284 | -1.818993 | -1.693515 | 128 |
+
+Nine incumbent stages pass the -1 dBTP safety gate. Passionate Flangus has only .021635 dB of estimated stress margin. A fixed -0.35 dB output trim in an actual importable Passionate Main package improves the stressed true peak from -0.871204 to -1.221204 dBTP (nominal -2.042976). Later score remains .751466, 128 samples PDC (2.902 ms), repeated output bit-exact; maximum residual against a simple gain-scaled incumbent is 1.1921e-7. The development stereo guard veto remains: one 100 ms frequency-band frame fell below its absolute power floor, zero descriptor-regression bands and zero new leakage frames. Do not weaken or silently bypass that veto; the trial is research-only and the actual level difference must be considered in listening. No qualification or promotion. Archived windows have already been opened and are not independent validation.
+
+Private incremental checkpoint `Skell_Sound_Match_R214_private_checkpoint.zip`, SHA-256 `83a97d8d43274b5f4c3b0db14275081955149319f8d86dbc7f92a24c7bba3853`, 48,563 bytes, contains replay script, full private results, and the research package, without raw recordings. No private coefficients or audio committed. No source DSP changes, new Windows build, UI changes, sustained CPU or independent recording checks. Wobbly/Uhhuh and approved bank untouched. Zero of ten independently qualified; preserve draft. Priority remains a true native Main-feed/return comparison for Passionate and SUWOO, recovery of high-rate CPU headroom, Lonely dynamics, and new frozen same-source captures.
+
