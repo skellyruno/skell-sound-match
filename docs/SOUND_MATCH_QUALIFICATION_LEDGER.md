@@ -1,6 +1,6 @@
 # Sound Match qualification ledger
 
-**Owner status: paused as of 2026-12-10 after this handoff.** No further matching work or promotion is planned unless reopened. Keep PR #2 in draft and preserve the approved bank, original references and all research baselines.
+**Owner status: reopened on 2026-12-10.** Continue the ten priorities, keep PR #2 in draft and preserve the approved bank, original references and all research baselines. The pause handoff below is retained as history.
 
 Status as of 2026-12-10. This is the consolidated engineering handoff for the ten-stage campaign, not a ranking of sounds or a promotion record. The [R213 processor report](R213_CURRENT_PROCESSOR_MATCHING.md) remains the record of that run. Earlier offline winners, the wider historical catalog, and the approved bank remain unchanged.
 
@@ -30,7 +30,7 @@ R213 reproduced three archived later scores below 0.800; one of those candidates
 - **SUWOO score diagnosis, not a threshold pass.** The same two over-range samples appear first in the recorded Main and carry through the later stages. A scratch-only sensitivity check isolated their influence on the training crest term. The original reference, scorer and official 1.124738 training score remain unchanged. Do not target those samples as a sound-design goal.
 - **Passionate and Lonely stage isolation.** Feeding the recorded Passionate Main into the unchanged native Flangus and return reduced Full development error to 0.350775 (diagnostic only), versus 0.633004 from dry through the local native chain. The Main feed matters more than another broad return adjustment. Lonely's B lane beat its A lane on selected training onsets, but did not recover the development crest deficit. Small gain/brightness experiments that missed component guards were not accepted.
 
-## Deferred qualification gates (only if reopened)
+## Qualification gates (reopened)
 
 1. Compare the frozen R213 and separate complete Passionate/SUWOO routes on one renderer and the same archived splits. Inspect Main, modulation and return separately. Do not refit opened later windows or substitute a captured stage for the dry vocal.
 2. Finish Lonely's three stages, then evaluate remaining active catalog work without reopening Wobbly or Uhhuh. Zaam/Muffle and older voice diagnostics in R213 remain exploratory.
@@ -101,3 +101,31 @@ Aggregate Linux evidence only. None of these experiments changes the approved ba
 | SUWOO Main-to-Flangus follow-up | Mid/high-band median offset was zero on both archived splits. A bounded, train-only upstream level correction improved Full envelope error 1.279 → 0.819 dB and score 1.164 → 1.099, but crest error worsened 7.060 → 7.712 dB and a new stereo-floor dropout appeared. | Rejected before candidate development was opened. No global timing shift, no weakened guards, and no attempt to recreate the recorded over-range transients. |
 
 The archived references and prior approved presets are unchanged. Fresh aligned vocal/reference pairs, owner A/B listening, physical Windows FL Studio and sustained high-rate performance remain unverified. Private recordings, fitted coefficients, packages and binaries remain outside the repository.
+
+
+## R216 — owner resumed the ten priorities (2026-12-10)
+
+The owner reopened matching following the pause handoff. Restored R213/R214/R215 and latest separate evidence, verified the Quick4 recovery and QA V3 checksums, original dry/reference receipts and existing native renderer SHA-256 556580b027f28cf4e8099c0e4594b48c5878d5a9ca6350449a18d650e6e36685 (Preset cdaf4e6, Core 1c75659). No native source patch, no renderer rebuild, no private data in Git. Separate latest coherent/saved-slot checkpoints contained evidence and scripts, not their importable preset packages or isolated renderer binaries; R216 measured the R213 stock route and R215 low-latency packages, not those separate routes.
+
+49 actual native proposals across all ten stages, selected on training only (11 passed strict training gate). Train/development prefixes include a fixed 4096-sample collar; the original comparison windows, scorer, guards and peak threshold remain unchanged. Seven selections failed one or more qualification gates. Three passed training/development nonregression, full-file later nonregression, strict stereo guards, nominal/+6 dB 16x peak, 64-sample PDC and bit-exact repeat. They are archived research candidates, not independent or owner-qualified winners.
+
+| Stage | Previous / new train | Previous / new development | Disposition |
+|---|---|---|---|
+| Passionate Main | .632290 / .625559 | .822731 / .812677 | One development dropout; peak -1.219 dBTP; rejected |
+| Passionate Flangus | .684618 / .682116 | .745908 / .731085 | Archived gates pass |
+| Passionate Full stock | 1.148167 / 1.169246 | 1.289388 / 1.289253 | Rejected; coherent route remains separate |
+| SUWOO Main | 1.141118 / 1.091137 | .434142 / .433515 | Strict component/improvement gate fails |
+| SUWOO Flangus | 1.108769 / 1.086551 | .471300 / .471116 | Strict component/improvement gate fails |
+| SUWOO Full stock | 1.205763 / 1.179744 | 2.051427 / 2.023156 | Archived gates pass; still too inaccurate |
+| Lonely Main | .644405 / .636713 | .997817 / .975586 | Archived gates pass; still >.800 |
+| Lonely Chorus | .858971 / .790215 | 1.206078 / 1.113399 | Stereo floor dropout veto |
+| Lonely Full | 1.748684 / 1.828449 | .824190 / .858188 | Rejected |
+| Poor Main | .735945 / .712295 | 1.153311 / 1.166227 | Rejected; adaptive-air port remains open |
+
+Frozen full-file later comparisons: Passionate Flangus .779180 -> .758770, stressed peak -1.116627 dBTP; SUWOO Full stock 1.069741 -> 1.045775, -1.245934 dBTP; Lonely Main .901666 -> .899973, -1.588691 dBTP. All 64 samples (1.451247 ms at 44.1k), strict all-window stereo/component guards and bit-exact repeated output. Flangus active two-second nominal/repeat/+6 dB native probe at 32/44.1/48/88.2/96/192k: 46/64/70/128/139/279 samples, 1.4375–1.458334 ms; all six pass, worst stressed peak -2.155666 dBTP. No late-window selection or adjustment. SUWOO saved slots' .499196 development and Passionate coherent return's .674886 development remain separate stronger research results; do not overwrite with stock-route trials.
+
+**CPU resource experiment (separate from matching selections):** generic bounded L1 FIR tail trimming for root/finishing and wet EQ resources, without changing surviving lags or PDC. Initial no-collar pruning reduced a near-identity Poor pre-EQ from 513 to one tap but clipped the windowed-sinc interpolation tail at non-native rates (max sample error .035480); rejected. Read the actual Core regrid, retain a 16-sample original collar after the significant FIR tail, and test six synthetic regrid geometries. Corrected three stock-package trials trim Passionate pre/post 513 -> 296/284, Poor 513 -> 17/284, Lonely wet 513 -> 272, with <=1e-5 removed L1 per FIR. Nine actual two-second native A/Bs at 44.1/96/192 kHz, ABBA, two process CPU measurements per arm. All repeats exact, PDC unchanged, max waveform delta 9.536743e-7, max relative RMS 2.740495e-6. High-rate process CPU ratios (trim/baseline) Passionate .938/.944, Poor .952/.907, Lonely .940/.921; 44.1k 1.165/1.060/1.015 respectively. This includes startup/import and is short-run evidence, not sustained callback performance. Do not auto-apply or claim a real-time win. Shared source-level convolution optimization and four-instance paced deadline gate remain outstanding. Public generic helper and 32 focused tests locally passed; the coefficient sample-rate bound alone is not a cascade/multi-rate proof.
+
+**Independent and release gates:** zero independently qualified stages. No fresh paired same-source recordings recovered in the checked latest Library listing. Freeze the exact candidate SHA before capturing a new dry take and cumulative original Main/modulation/Full taps with identical timeline, sample rate, gain and no normalization. Assess every stage against <=.800 (preferred .500), +6 dB peak <= -1 dBTP, <=1.5 ms, strict components/stereo, state recall and sustained callback deadlines, then owner blind A/B. Exact existing Preset cdaf4e6 Windows CI run 48448770128 and Core 1c75659 Windows/portable runs 48448642840/48448642748 passed; Windows artifact metadata confirmed, not a new candidate build or physical FL Studio validation. No factory replacement or merge until all independent/host/owner gates pass. Wobbly/Uhhuh remain paused.
+
+R216 private research checkpoint `Skell_Sound_Match_R216_native_research.zip`, 3,191,423 bytes, 80 entries, SHA-256 `96fe12603a2466a670d1f9d0b14602d033f9c0f6e2f9715696bf8ace48e3fb4b`; archive integrity verified. Contains private experimental presets, aggregate receipts and research reproduction scripts, not raw vocals or native source overlays. Public commit contains generic helper, synthetic tests, aggregate documentation only. Resume from this branch; preserve approved bank.
