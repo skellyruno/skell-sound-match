@@ -6,6 +6,8 @@ Offline sound-matching research, source archive and reproducible comparison tool
 
 **New agents: read docs/SOUND_MATCHING_HANDOFF_2026-11-20.md first.** It records the approved Deuce v2.5 offline sound, Alchemist source chain and current native trials, the separate Skell Master Deuce Match work, exact branches/PRs, tests and next actions.
 
+**Current Sound Match:** [ten-stage qualification ledger](docs/SOUND_MATCH_QUALIFICATION_LEDGER.md).
+
 ## Current decisions
 
 - **Deuce vocal:** offline v2.5 is the owner's preferred sound; D/Max remains the protected rollback. Skell Preset factory 46 is only a native trial because the full v2.3 Sustained Air stage has not yet been ported.
