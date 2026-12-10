@@ -1,5 +1,7 @@
 # Sound Match qualification ledger
 
+**Owner status: paused as of 2026-12-10 after this handoff.** No further matching work or promotion is planned unless reopened. Keep PR #2 in draft and preserve the approved bank, original references and all research baselines.
+
 Status as of 2026-12-10. This is the consolidated engineering handoff for the ten-stage campaign, not a ranking of sounds or a promotion record. The [R213 processor report](R213_CURRENT_PROCESSOR_MATCHING.md) remains the record of that run. Earlier offline winners, the wider historical catalog, and the approved bank remain unchanged.
 
 **Target:** 0.500 preferred; 0.800 maximum **per stage** on an independent, same-source dry/reference pair, with safety, timing, compatibility and owner listening checks. Archived training, development and later windows are from the original recording. They are not independent takes, even when replayed through the current processor.
@@ -28,7 +30,7 @@ R213 reproduced three archived later scores below 0.800; one of those candidates
 - **SUWOO score diagnosis, not a threshold pass.** The same two over-range samples appear first in the recorded Main and carry through the later stages. A scratch-only sensitivity check isolated their influence on the training crest term. The original reference, scorer and official 1.124738 training score remain unchanged. Do not target those samples as a sound-design goal.
 - **Passionate and Lonely stage isolation.** Feeding the recorded Passionate Main into the unchanged native Flangus and return reduced Full development error to 0.350775 (diagnostic only), versus 0.633004 from dry through the local native chain. The Main feed matters more than another broad return adjustment. Lonely's B lane beat its A lane on selected training onsets, but did not recover the development crest deficit. Small gain/brightness experiments that missed component guards were not accepted.
 
-## Next gates
+## Deferred qualification gates (only if reopened)
 
 1. Compare the frozen R213 and separate complete Passionate/SUWOO routes on one renderer and the same archived splits. Inspect Main, modulation and return separately. Do not refit opened later windows or substitute a captured stage for the dry vocal.
 2. Finish Lonely's three stages, then evaluate remaining active catalog work without reopening Wobbly or Uhhuh. Zaam/Muffle and older voice diagnostics in R213 remain exploratory.
@@ -85,3 +87,17 @@ Actual Flangus predictive package replay of a two-second source excerpt at 32/44
 **Other archived train/development trials:** four Passionate Main headroom/dynamic slope variants (best train .550172 but dev .830395 and component veto); four SUWOO Full root-slope variants (best train .905384, dev 2.365619; none qualified); three Passionate Full return-scale trials (best development 1.196787 with +20% return; train component veto); six Lonely Chorus/Full serial-trim trials (best dev 1.149980 / .760644 respectively, training gates fail); four Poor Main band strength trials (best dev 1.156852; no strict qualification). These are diagnostic parameter changes, not claimed new adaptive-air/return DSP. Do not select from the previously opened later windows. No independent dry/reference pairs recovered or evaluated in this run; 0/10 independently qualified.
 
 Private checkpoint Skell_Sound_Match_R215_low_latency_research.zip, 2,278,697 bytes, SHA-256 f1b0104a7d0d1ca27f6a4f41f2e994cae6910242f17d6d51e710670f2d7203b1: 63 entries, archive integrity passed; scripts, private preset trials, JSON receipts and public helper/tests, no raw audio. No new fitted values or packages in public Git. Approved bank, automation, Wobbly and Uhhuh untouched. Keep PR draft. Next: train-bounded Main dynamics and stereo-floor diagnostics, actual coherent Main-to-return routing, restore Lonely crest, qualify adaptive-air shared DSP and sustained high-rate CPU, independent same-source captures and physical FL Studio. No production migration until these gates pass.
+
+## Consolidated pause handoff (2026-12-10)
+
+Aggregate Linux evidence only. None of these experiments changes the approved bank, raises the independently qualified count above **0/10**, or establishes physical FL Studio readiness.
+
+| Workstream | Verified result | Disposition |
+|---|---|---|
+| Passionate Main, shorter causal path | Actual crop and peak projection reached 1.438–1.458 ms across six rates, with exact recall/repeat. Archived development score 0.822728 → 0.829446; +6 dB development peak −0.871 → −1.250 dBTP. The separate 4,096-sample-collar score also worsened (0.739254 → 0.745944). | Rejected for replacement. Preserve stock plus prior separate research route. |
+| Passionate Flangus, R215 predictor | Same-prefix development 0.745909 → 0.743526; 64 samples at 44.1 kHz. Exact repeat at six rates and state recall; all 24 short +6 dB probes passed (worst −2.128 dBTP). R215 archived later 0.781689, not rescored here and worse than the incumbent 0.779180. | Research only. Four native instances at 192 kHz/256 missed all 3,000 callback deadlines per run for both variants. 96 kHz results were mixed. |
+| Passionate Full, coherent return | Same-renderer, same-window comparison: archived train/development 1.148167/1.289352 → 0.708037/0.674886. The strict stereo floor vetoed the challenger. | No promotion. Captured-stage feeds diagnose the Main-to-return mismatch; they are not passes from dry. |
+| SUWOO Full, recovered saved slots | Same-renderer train/development 1.205763/2.051427 → 1.163772/0.499196, with training crest and stereo leakage vetoes. Isolated return waveform residual 0.562 → 0.346 on development with the recovered Delay 2; feeding the captured Flangus into that same Delay 2 yields a residual of about 0.000013. | Preserve the saved return and focus on the upstream feed only if reopened. This isolation is not a full-chain 0.500 pass. |
+| SUWOO Main-to-Flangus follow-up | Mid/high-band median offset was zero on both archived splits. A bounded, train-only upstream level correction improved Full envelope error 1.279 → 0.819 dB and score 1.164 → 1.099, but crest error worsened 7.060 → 7.712 dB and a new stereo-floor dropout appeared. | Rejected before candidate development was opened. No global timing shift, no weakened guards, and no attempt to recreate the recorded over-range transients. |
+
+The archived references and prior approved presets are unchanged. Fresh aligned vocal/reference pairs, owner A/B listening, physical Windows FL Studio and sustained high-rate performance remain unverified. Private recordings, fitted coefficients, packages and binaries remain outside the repository.
