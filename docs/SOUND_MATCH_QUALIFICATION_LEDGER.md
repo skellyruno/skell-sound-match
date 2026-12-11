@@ -286,3 +286,42 @@ Sound-only owner direction retained. R223 exact-head CI passed, run 48694685906.
 Free diagnostic width error 23.198161/22.972762/22.261971 -> .135235/.570419/.893065 dB. Envelope MAE 8.055941/10.839532/4.735611 -> 6.400794/8.972406/3.304243 dB. Band error worsens in every window. Retain R223 Free candidate and historical anchors unchanged. Quiet-passage residual analysis showed excessive output in quiet regions, motivating bounded low-level expansion; no score/guard modification. Best saved-state-only training trial had width error .055243 dB but two dropouts. Prefit coefficient normalization repaired six previously rejected pre-stage resource imports; no prefit proposal qualified. Four attempted extra quiet-expansion nodes violated supported cascade state and were rejected rather than bypassed. Myers train-selected trial improved later crest 1.510039 -> .464001 and later envelope 3.159907 -> 2.707578 dB; development tone remains the blocker. All other R224 parameter candidates failed training selection. Preserve paused Wobbly/Uhhuh, previous approved matches and R223 frozen research. No promotion or independent qualification.
 
 Private R224 research archive Skell_Sound_Match_R224_research.zip, 3,335,652 bytes, 204 entries, SHA-256 993c6c44829fc172310e20650e793fa282e96c7cc3e9e271f39b283176f98284. Contains exact experimental native packages, receipts, reproduction scripts, explicitly rejected full diagnostic candidates; no original vocals or engine source overlays. Separate owner-private listening archive Skell_Sound_Match_R224_listening.zip, 23,814,993 bytes, 13 entries, SHA-256 806975ac641d7a770df08239eb78431de414510d8627cbe49ebecc5286e25583: Free, Myers and Lonely Chorus reference/previous/experimental, aligned RMS-matched with common attenuation for listening. Both ZIP integrity checks passed. Public Git aggregate evidence only. Next sound-only focus: reconstruct Free's original pre-Flangus dynamics and de-esser, preserve saved modulation, repair Myers development tone, then pursue other unresolved full effects using captured-stage isolation and actual native dry-input rendering. Independent same-source pairs remain required.
+
+
+## R225 — complete Main objective and seven archived-pass candidates
+
+Owner clarified that the complete processed Main is the target; isolated wet/dry/modulation/intermediate stages are aids, not separate matching goals. Report one whole-file canonical score (actual feature extraction across frames 0 through end, not an average of the historical windows). Historical scores remain intact and not directly comparable to the new whole-file scores. Internal training-only selection and unchanged chronological component/stereo/peak/repeat guards remain mandatory. Standalone adlib styles remain their own targets.
+
+R224 exact-head Python CI passed (48697382032); verified R224 checkpoint SHA-256 993c6c44829fc172310e20650e793fa282e96c7cc3e9e271f39b283176f98284, all nine recovered Quick4 manifest files, stock renderer SHA-256 556580b027f28cf4e8099c0e4594b48c5878d5a9ca6350449a18d650e6e36685. R223 Free/Myers/UP frozen anchors retained, R218 Passionate and R219 Poor/R216 Lonely anchors used. Original paired source/reference hashes recorded per target; older R166 correspondence remains provisional where not previously independently verified. No CPU/latency/UI/release work.
+
+21 distinct targets (13 Main voices, eight standalone adlib/character styles). 145 native package attempts, 141 scored training proposals, four rejected imports, 27 training-eligible proposals, 12 frozen full-recording comparisons and seven new archived passes. Initial campaign 80/84 scored; followup 49/49; captured-stage-guided Free 12/12. Bounded native envelope/consensus tone curves, focused transient response, and actual saved modulation. Corrected Deep Voice import failure: split existing 23.575 dB global gain across bounded native root and curve trim instead of exceeding root validation bound. All seven selected presets pass whole-file and unchanged per-window component, stereo, nominal/+6 dB 16x true peak and bit-exact repeat gates. No factory or historical approved replacements; independent qualification outstanding. Scores on same renderer and exact recorded Main anchor only.
+
+| Target | Retained whole-file error | R225 retained or archived-pass error | Status |
+|---|---:|---:|---|
+| Passionate Main | .604827 | .604827 | Retained |
+| SUWOO Main | 1.147428 | 1.147428 | Retained |
+| Lonely Main | .770748 | .770748 | Retained |
+| Poor Main | .695509 | .695509 | Retained |
+| Free Main | 6.839679 | 6.839679 | Retained |
+| Hop Out Main | .928573 | .894409 | Archived pass |
+| Myers Main | 1.330119 | 1.330119 | Retained |
+| Nobody Main | 1.582642 | 1.582642 | Retained |
+| Overtime Main | 1.230936 | 1.212060 | Archived pass |
+| Plan Main | 5.136959 | 5.114938 | Archived pass |
+| Speakerz Main | 1.000492 | .948582 | Archived pass |
+| UP Main | 1.245190 | 1.191506 | Archived pass |
+| Wait Main | 2.166134 | 2.166134 | Retained |
+| Club Angelic | 5.170162 | 5.170162 | Retained |
+| Club Gate | 1.812443 | 1.808241 | Archived pass |
+| Club Muffle | 1.520893 | 1.520893 | Retained |
+| Club Zaam | 2.024354 | 2.024354 | Retained |
+| Myers Angelic | 6.326400 | 6.326400 | Retained |
+| Deep Voice | 4.899247 | 4.770058 | Archived pass |
+| Distortion | 4.524636 | 4.524636 | Retained |
+| Skellian | 2.061809 | 2.061809 | Retained |
+
+Exact frozen candidate SHA-256: Hop Out c7cd71594cd738a2ac7793b0c340c7d9eec4ba2023d5119bd1e7df0c56203305; Plan 2a5e19801f074fb8aabe85c7028870f003dfad907e90c2a8bfe5870afe45567d; Club Gate 01f1b037afadb66bee565f21b36d8ff7c98a3a798ebefcd8adace6bf63aba451; Deep Voice a60e5a2ac4e410ebfeb7325d9760c08b0034922993deca76623ea8f05b932375; Overtime 94bc33f62010922c3e86b8a127f95e7516110541b0328ba509dc2b5830c98792; Speakerz 48a5314ed3af72a90f301a086612da1452fb5057037dbb5f334d6bb34097ec09; UP 31b94322add3cdd16fdf20106d3b1e720d04965d3b1618c368abc1b5aa444e25. All seven stress peaks below -3 dBTP. Three newer retained anchors score below .800 across whole file, but this is not independent qualification or a guarantee each section passes .800.
+
+Free: replayed exact R224 previously rejected diagnostic package 3b9adc309cae3e3cb4f13b672a130525a96ed4dd166c7008514d68a7b333e889 from dry; whole-file 2.903165 vs retained 6.839679, width .342948 dB, envelope 6.453597 dB. Four prior dropouts/component veto remain; not a replacement. Nine new tonal/gain refinements lowered training error as far as 2.452323, but at least two dropouts or component veto; 12 recorded pre-Flangus-guided curve/de-esser proposals scored, best training 3.165077, none eligible. Myers rejected whole-file 1.125542 vs 1.330119, despite peak/stereo pass; no replacement. Other unsuccessful full comparisons include Club Angelic, Club Zaam and Myers Angelic. Preserve Wobbly/Uhhuh prior pause. Deuce/Alchemist and other unresolved legacy exact bindings, six modern styles with different-performance-only evidence, and independent fresh pairs not requalified this pass. Do not equate whole-file metric with a subjective listening verdict. No claim all catalog voices are complete.
+
+Private R225 research archive Skell_Sound_Match_R225_main_research.zip, 1,053,415 bytes, 187 entries, SHA-256 3bcec3705acfc2ae7301ae22b55572e4a84cd8cd3bb80aab13bba68238f76c19. Contains receipts, experimental preset packages and seven frozen research presets plus reproduction scripts, no raw audio or native source overlays. Private listening archive Skell_Sound_Match_R225_listening.zip, 42,708,909 bytes, 22 entries, SHA-256 a22f5b05074edd4fc78db7f38226e87d56785f645b579139c58c2b84c1395781, reference/previous/new aligned level-matched FLAC for all seven archived-pass targets and summary. ZIP integrity passed. Public Git aggregate evidence and owner instruction only. Next focus largest whole-Main mismatches, restore exact Main bindings for missing catalog styles, and validate independent pairs.
