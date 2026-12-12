@@ -45,3 +45,8 @@ def test_unknown_baseline():
 
 def test_cross_role_old_pcm():
     assert classify(P,dict(Q,dry_pcm_sha256=H('c')),M)['status']=='archived_replay'
+
+@pytest.mark.parametrize('identity',[H('b'),H('d')])
+def test_same_pcm_is_not_a_processed_main(identity):
+    with pytest.raises(ValueError,match='identical PCM'):
+        classify(P,dict(Q,dry_pcm_sha256=identity,main_pcm_sha256=identity),M)

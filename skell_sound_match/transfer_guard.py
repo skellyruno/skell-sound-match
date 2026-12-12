@@ -32,6 +32,8 @@ def classify(profile, pair, metrics=None):
         return {'status': 'apply_only', 'score': None, 'independent': False}
     if not digest(target):
         raise ValueError('Invalid Main PCM identity')
+    if target == pair['dry_pcm_sha256']:
+        raise ValueError('Dry and processed Main have identical PCM; verify the export')
     if not all(pair.get(k) is True for k in ('same_take', 'same_main_preset', 'aligned')):
         return {'status': 'pairing_unverified', 'score': None, 'independent': False}
     if not isinstance(metrics, dict) or not all(type(metrics.get(k)) in (int, float) and math.isfinite(metrics[k]) for k in ('score', 'nominal_peak', 'stress_peak')) or metrics['score'] < 0:
