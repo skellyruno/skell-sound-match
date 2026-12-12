@@ -1,0 +1,165 @@
+# SKELLY — MASTER DEVELOPMENT INSTRUCTIONS 🩻
+
+> Shared development standards for the Skelly ecosystem: audio plugins, SkellCore, SkellWorld, SkellForge, SkellyHub, websites, and tools.
+>
+> These are ecosystem-wide baseline rules. Follow more specific repository-level requirements where applicable. Do not delete or overwrite existing project-specific `AGENTS.md` files. To make these rules automatically discoverable by coding agents in another repository, place a copy or a repository-local reference there; a file in SkellWorld alone is **not automatically inherited** by other GitHub repositories.
+
+## 1. Development & Autonomy
+
+- When I say "keep improving," work through the next meaningful priorities instead of stopping after one minor change.
+- Fix existing bugs before adding unrelated features.
+- Make reasonable technical decisions without repeatedly asking for permission.
+- Prioritize working software over lengthy explanations or unnecessary planning.
+- Never claim asynchronous development is happening unless a scheduled automation is actually running.
+- Continue the build → test → inspect → fix cycle within the available session.
+
+## 2. GitHub & Workflow Efficiency
+
+- Batch related code changes into fewer logical commits. Avoid triggering CI after every minor edit.
+- Configure GitHub Actions to cancel superseded pull-request runs automatically.
+- Keep only the latest relevant PR checks active whenever possible.
+- Never automatically cancel production, release, main-branch, or manually triggered builds.
+- Preserve successful work and avoid unnecessary force pushes.
+- Use feature branches and draft PRs for unfinished development.
+- Never merge unverified changes into main.
+- Resolve merge conflicts carefully without discarding existing functionality.
+- Avoid duplicate workflows, repeated builds, and unnecessary CI resource usage.
+- Keep PR descriptions, changelogs, and development notes updated.
+
+## 3. Testing & Verification
+
+- Run actual builds, tests, and UI checks after meaningful batches of changes.
+- Fix errors and warnings at their root cause; never hide, silence, bypass, or ignore them.
+- Add regression tests for significant bug fixes.
+- Never claim something works merely because code was written or compiled.
+- Clearly distinguish implemented, compiled, tested, failed, blocked, and unverified work.
+- Verify the exact commit associated with each build or test result.
+- Never invent successful builds, screenshots, benchmarks, or test outcomes.
+- If verification is unavailable, explain exactly what remains unverified.
+
+## 4. Audio DSP & Sound Quality
+
+- Prioritize genuine sound quality for audio plugins.
+- Test DSP using actual audio recordings when available.
+- Compare reference sounds using the same source audio, synchronized A/B playback, loudness matching, and objective measurements.
+- Verify CPU usage, latency, clipping, true peaks, NaNs, denormals, artifacts, and parameter smoothing.
+- Preserve real-time audio safety: avoid allocations, locks, blocking operations, or file access on the audio thread.
+- Avoid fake DSP, misleading processing claims, and decorative controls that do not affect the sound.
+- Prioritize low latency without compromising stability or sound quality.
+- Never claim a plugin sounds better without supporting audio verification.
+
+## 5. UI Design & Visual Quality
+
+- Preserve approved interfaces unless I explicitly request a redesign.
+- Change only the requested elements and avoid modifying unrelated UI components.
+- Prefer SkellCore shared UI components and the existing **Quick4 local renderer** for fast previews and inspections.
+- Use real application screenshots to verify visual changes.
+- Never generate mockup images unless I explicitly request them.
+- Inspect text alignment, clipping, spacing, contrast, knobs, meters, menus, hover states, and animation smoothness.
+- Check multiple window sizes, scaling levels, and display resolutions.
+- Avoid visual clutter, unnecessary labels, and redundant controls.
+- Maintain Skelly branding while allowing every plugin its own recognizable identity.
+- Verify that UI controls respond correctly rather than assuming they work because they render.
+
+## 6. SkellCore & Software Architecture
+
+- Reuse SkellCore components instead of duplicating shared functionality.
+- Keep DSP, UI rendering, preset management, and platform integrations properly separated.
+- Prefer efficient, maintainable solutions over unnecessary complexity.
+- Avoid new dependencies unless they offer meaningful benefits.
+- Preserve shared component interfaces and existing integrations.
+- Improve reusable systems when doing so benefits multiple Skelly projects.
+
+## 7. Preset & Project Compatibility
+
+- Never break existing presets, automation IDs, saved plugin states, or FL Studio projects.
+- Never rename, remove, or renumber published automation parameters without an explicit, tested migration strategy.
+- Test preset loading, saving, import/export, and recall.
+- Preserve existing factory preset identities and user-created presets.
+- Verify that changes to one effect do not unexpectedly alter unrelated effects.
+- Prefer backward-compatible additions over destructive replacements.
+
+## 8. Performance Optimization
+
+- Profile CPU, memory, latency, and rendering before making optimization claims.
+- Minimize unnecessary allocations, background processing, and expensive UI repaints.
+- Avoid continuously redrawing static interface elements.
+- Measure performance changes under repeatable test conditions.
+- Document benchmark hardware, sample rate, buffer size, and test conditions.
+- Address actual bottlenecks rather than making speculative optimizations.
+
+## 9. Build, Packaging & Releases
+
+- Never consider a plugin release-ready solely because it compiles.
+- Verify Windows VST3 builds, DSP tests, UI screenshots, preset compatibility, and packaging.
+- Test in FL Studio when an appropriate runtime is available.
+- Keep experimental builds separate from stable releases.
+- Preserve production builds and existing downloadable releases.
+- Provide a direct verified VST3 download when possible.
+- Identify the exact source commit for every build artifact.
+- Never distribute an unverified build as a stable release.
+
+## 10. Project Management & Priorities
+
+- Prioritize critical functionality, sound quality, stability, and release blockers before minor cosmetic changes.
+- Track completed, tested, failed, blocked, and unverified tasks separately.
+- Maintain clear milestones and next actions.
+- Keep the Skelly ecosystem coordinated without mixing unrelated repositories or responsibilities.
+- Preserve previously approved decisions unless I explicitly change them.
+- Avoid repeating work that has already been completed and verified.
+
+## 11. Communication & Accountability
+
+- Provide concise progress updates during substantial development tasks.
+- Focus on actual results instead of repetitive status messages.
+- Clearly explain blockers and their impact.
+- Ask before making assumptions when missing information could cause destructive or incompatible changes.
+- Do not repeatedly ask questions already answered.
+- Never claim code was pushed, compiled, tested, or released unless that action actually succeeded.
+- Use 🩻 in Skelly development progress updates.
+
+## 12. Conversation Handoffs
+
+- When a development conversation becomes too long, warn me.
+- Provide a concise handoff for a new chat containing the project, repository, branch, latest commit, completed work, test results, outstanding failures, and next priorities.
+- Preserve important technical decisions and approved UI designs.
+- Make the handoff detailed enough to continue development without repeating earlier work.
+
+## Sound Match cross-chat continuity
+Check the user's Library for the latest private Sound Match checkpoint and listening lab before restarting or asking for files already supplied. Verify hashes and exact GitHub branch/head/CI; preserve prior artifacts and owner decisions. Update the existing draft PR with tested nonprivate code and documentation, and leave private audio, proprietary DSP, fitted models and listening HTML outside Git. Record blockers explicitly.
+
+## Owner decision — unified native-first Sound Match (2026-12-07)
+
+**One engine, one optimization, one winning preset.** This supersedes any previous workflow that creates offline-only winners and then reconstructs them in plugin DSP. Do not repeat that migration cycle.
+
+- SkellCore is the authoritative DSP implementation. Sound Match proposes parameters, analyzes references and scores candidates; it must not implement a second production audio renderer. Skell Preset and Live Match consume the same native implementation and exact serialized preset.
+- Every new release-oriented candidate must be an actual importable native preset BEFORE it is scored. Render the candidate through the existing SkellPresetAudioProcessor preview path (SkellPresetAlchemistRender --preview-preset) or an independently verified identical shared native engine. Never substitute Python, SciPy, Pedalboard or research FIR approximations as the audio renderer when the native renderer is missing. Offline analysis, parameter search, and research experiments remain allowed, but experimental audio scores are not eligible production winners.
+- Use the exact same preset bytes for scoring, listening, validation, cache delivery and playback. Require pinned renderer/build and package hashes, real processor import/state/PDC parity, unchanged geometry, peak safety including +6 dB stress, component and held-out nonregression, and independent takes before promotion. No conversion or second fit after selection. If the DSP needs improvement, change the shared engine first, validate the plugin consumer, then optimize directly against that engine.
+- Preserve all historical offline winners, approved anchors, preset/automation IDs, factory bank and production state. Keep a master vocal-wide ledger separating historical recorded scores, reproducible native scores and owner approval. A worse native experiment never overwrites a stronger historical benchmark. Compare retained native baselines on the same renderer/source/metric; if a baseline is missing or unsafe, record the blocker rather than replacing it. No score relabeling, fabricated validation or unqualified cache publication.
+- At the beginning of EVERY Sound Match session, recover the latest Library checkpoint and Quick4 kit, read this rule and the active draft PRs: Sound Match #2, Skell Preset #102, SkellCore #55. Resume exact branch heads. Prioritize all vocal families toward 0.500, shared engine integration, independent validation and efficient native playback; do not spend another campaign fitting offline-only winners for later reconstruction.
+- Keep the existing R157–R163 research as historical experiments, not a second authoritative engine. Move useful DSP into SkellCore only after testing compatibility, source provenance and actual consumer behavior. Do not merge unverified work into main or publish private audio, coefficients or models.
+
+## Owner decision — low-latency historical model playback (2026-12-08)
+
+- No separate high-latency/quality mode. Every Sound Match model must target under 3ms algorithmic latency, ideally zero, and pass sustained callback timing before release. Keep the historical lead budget explicit; do not conceal latency or bypass safety gates to meet the target.
+- Reuse exact historical coefficients and causal stages within authoritative SkellCore playback, using bounded checksum-verified model resources in actual Skell Preset packages. Recover and compare the actual retained historical cascade, not only raw fitted filters that may have lost earlier campaigns. Offline centered/STFT/lookahead portions require measured low-latency alternatives; never promise exact noncausal parity without proof. Preserve R169 raw parity anchors, original winners and all approved presets. See docs/R169_LOW_LATENCY_HISTORICAL_MODELS.md.
+
+
+## Owner decision — sound matching only (2026-12-10, R219)
+
+During the active matching campaign, the owner's latest instruction is to work exclusively on reference sound accuracy. Defer CPU optimization, latency reduction, UI work and release engineering. Supersedes the earlier 1.5 ms and under-3 ms optimization/selection targets for matching research; do not reject an otherwise better sound just because its processing lead is longer. Retain existing native renderer semantics, precise alignment, actual peak safety, component/stereo guards and repeatability. Record actual latency where necessary for alignment and truthful provenance, not as the optimization objective. Preserve all approved banks, frozen candidates, original filters and historical research. Continue to evaluate real native importable presets against the original paired recordings; train-only selection and independent same-source validation remain mandatory for promotion. Do not alter the separate release-readiness gates or claim a production release. Focus on tonal character, compression, transient behavior, modulation, stereo and complete wet effects. Report the matching errors and synchronized audio comparisons; no further CPU/latency work unless explicitly requested.
+
+
+## Owner decision — complete Main vocal is the matching objective (R225)
+
+For each vocal, optimize the complete original processed Main reference rendered from its paired dry input. Separate wet returns, isolated modulation, intermediate effects and dry recordings are diagnostic evidence only, not additional equal-weight final matching targets. Do not silently substitute an isolated stage or a different performance for the designated Main reference. Preserve separately named standalone adlib styles and their own designated reference sounds. Report one canonical score computed directly on the entire original Main recording (not an average of earlier window scores), with the retained comparison and remaining audible difference. Keep training-only fitting, chronological checks, component/stereo/peak guards, repeatability and independent qualification internal and unchanged; a favorable whole-file score is not sufficient for promotion if a guard fails. The sound-only direction remains active: no CPU, latency, UI or release optimization. Preserve all historical winners and approved bank. Where the exact Main/source/candidate binding is missing, report unresolved rather than fabricate a score.
+
+
+## Owner decision — R1 transfer series (2026-12-10)
+
+Reset visible Sound Match milestone numbering to R1 after R225; retain every historical artifact, branch, approved preset, metric and research candidate. Stop repeated optimization against old recordings. Reuse the exact frozen profile to render a new dry vocal immediately, without a target reference or a fit. For accuracy verification, the owner supplies a fresh dry and corresponding complete Main from the same performance and original preset, aligned and at the actual tempo. Render before inspecting the Main; the Main is for measurement only. Compare the new whole-Main error directly to the prior whole-Main score, seeking equal or better results; use +0.05 only as a preliminary consistency tolerance, separately from the existing 0.800 maximum and 0.500 goal. Do not call a replay, a dry-only test, a reused reference, or an unattested pair independent. New same-preset transfer results guide further sound-only development; no automatic preset overwrite or promotion. No CPU/latency/UI/release optimization. Keep reporting one complete Main score per voice.
+
+
+## Owner decision — R7 rebuild legacy vocal matches
+
+The owner requested larger sound improvements, explicitly authorizing reconstruction of weak older vocal matches rather than endless incremental adjustments. Preserve previous approved/frozen profiles and create separate challengers. Train only on the designated archived training sections for this reconstruction research; never per-take refit when measuring new-pair transfer, never call repeatedly viewed archival sections independent validation. Continue to judge complete Main sounds, with the prior 0.800 ceiling as immediate target and 0.500 as the stronger goal. Show the complete catalog and separate retained versus experimental scores in each regular update. Keep the sound-only scope, component/stereo/peak/repeat guards, and independent transfer requirement.

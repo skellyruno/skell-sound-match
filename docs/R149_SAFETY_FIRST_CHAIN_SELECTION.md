@@ -1,0 +1,20 @@
+# R149 — safety-first automatic chain selection
+
+Goal: editable native vocal chain generated from a selected song vocal, not merely retrieval of fixed presets. R148 parent d8bf9b20e3933fbd9ae60646f6fb0360ed15cc30 passed CI 47726380606. Reused restored R133 native Linux binary SHA-256 398a719fa2abaeeecfbbb524c4d4f0e6218f227d95b552b4628483cffc23c8e1, verified latest named Quick4 cache ZIP integrity, read restored AGENTS.md. No production DSP or preset changed. R147 private checkpoint remains unavailable; do not claim R147 baseline improvements.
+
+New offline instant_search module checks unique recording identities and equal coverage, rejects nonfinite measurements, ranks feasible trials only after per-recording component, absolute RMS and nominal/actual +6 dB stress peak gates. Returns no candidate if none qualify. Proposed output trim must be rerendered. 9 new tests plus 15 R148 tests = 24 passed locally. Peak evidence and provenance remain caller supplied; not a certificate. Selector objective uses descriptor distance + 0.12*absolute RMS mismatch, min improvement 0.01, component tolerance 0.15, RMS tolerance 0.25, -1 dBTP maximum. These are separate from paired composite.
+
+Native experiment: retrieval bank uses Onoma and Without You, excludes Overtime, Wait, Damn Damn. Two selection sources Overtime/Wait, first three seconds; later three-second section of Damn Damn is diagnostic; separate early/later reference sections. All sources previously used in research, not independent. Full candidate sweep timed out twice, no finished results from that sweep. Bounded experiment used top retrieved seed, two variants (level, EQ+compression), 12 trials per policy. Actual nominal and +6 dB rerenders on both selection excerpts, proposed trim applied then rerendered. Original -1.2 dBTP headroom proposal: 12/12 selection trials safe, all six selected fail third-recording excerpt stress. Revised -4 dBTP proposal: 12/12 selection trials safe, six selected pass third excerpt combined objective and all component gates versus retrieved seed, four also pass versus known-style recipe. Revised policy chosen after viewing earlier diagnostic failures; no independent validation. Median 3.276s per reference for bounded run, excluding initial bank preparation and later full-length audit. Not a speed comparison with R148 different workload.
+
+| Reference | Retrieved descriptor | Selected descriptor | RMS error before | RMS error after | Full-length peak safety |
+|---|---:|---:|---:|---:|---|
+| Adynify | 2.245320 | 2.234828 | 4.770387 | 0.156848 | pass |
+| Pray | 3.252023 | 3.233450 | 5.587529 | 0.049028 | pass |
+| BabyStayDown | 2.106103 | 1.963330 | 4.665419 | 1.991064 | fail |
+| Young Thug | 2.106709 | 1.885524 | 7.745630 | 5.808254 | pass |
+| Benjifr | 3.632716 | 3.446204 | 8.058814 | 7.069093 | pass |
+| Take 2 | 2.253192 | 2.253192 | 9.711130 | 8.856394 | pass |
+
+Additional full nominal/stress audit: 18 source/recipe pairs across complete Overtime, Wait and Damn Damn, 36 actual renders. Five of six candidates pass all full-length peak checks; BabyStayDown fails Overtime at -0.636760 dBTP despite safe excerpt. Three candidates (Adynify, Pray, Take2) pass excerpt gates versus both initial and known-style chains plus complete peak audit; Young Thug and Benjifr beat retrieved seed only, not known-style. Take2 gain-only objective improves RMS, not descriptor. No automatic production promotion. Full-length descriptor comparisons not done. Recipe receipts contain existing editable native chain parameters; not user-facing preset export or FL state integration.
+
+Demucs Python package imports locally but pretrained model weights were not found. Full-song separation, lead/adlib selection, automatic pitch/formant/effect identification, unknown-style calibration, learning from approved matches, microphone compensation beyond existing input calibration and independent vocal tests remain unimplemented/unverified in this pass. Do not use unverified fallback separator. No new VST3 or listening lab. Private recipe and audio receipts stay outside Git.
