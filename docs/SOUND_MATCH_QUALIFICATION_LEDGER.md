@@ -481,3 +481,45 @@ Myers exact archived-pass package lowlevel7/myers_main/variant-0.5-0.5-25.0.skel
 Most promising new rejected experiments: UP .361475 (peak stress -.796332 dBTP and dropouts); Hop Out .378493 (stress -.823693, dropout/leakage; alternative .394108 peak-safe but whole-file dropout and development gain veto); Overtime .695677 (stress +6.243663 dBTP and dropout; safer alternative .756642 still has component/dropout veto); Nobody 1.126222 (peak safe but stereo leakage and crest veto); Club Angelic 2.078391 and Myers Angelic 2.114612 (substantial lower scalar score, stereo/component veto). Several rebuilt models worse than retained and were rejected: Passionate 1.282594, Poor 1.040471, Lonely 1.019410, Plan 2.502493, Wait 2.685350, Muffle 2.956775, Deep Voice 7.194192, Zaam 3.649785, Club Gate 1.847829. Speakerz, Free, Skellian and Distortion retained their stronger earlier experimental alternatives. No artificial noise to pass guards, no metric changes. Eight unscored profiles: Deuce, Alchemist, Adynify, BabyStayDown, Benjifr, Luh Pray, Take2, Young Thug. No new independent pair; Wobbly/Uhhuh historical pause preserved. Catalog 4/29 retained under .800, five additional experimental under .800, 12 remaining measured above .800, eight unverified. Goal not achieved. Continue broad structural reconstruction; exact saved chains for difficult adlib/character profiles and new aligned original Main pairs are essential to demonstrate transfer.
 
 Private R7 research archive Skell_Sound_Match_R7_rebuilt_vocal_research.zip, 17,276,196 bytes, 288 entries, SHA-256 b28f29b9eab207a15245e2096a7b1dc71e7d2d53603974cbc37a7a04832dab8d; complete trial packages, receipts, scripts, summary, no raw recordings/vendor state or native source patches. Listening archive Skell_Sound_Match_R7_vocal_comparisons.zip, 48,899,620 bytes, 26 entries, SHA-256 72643dd4fc2162db6bc67bbddc395acd199bb14e07c7fb7bb144ac2d6460e105, original/R6 retained/R7 for eight profiles (Myers archived-pass; Hop Out, UP, Overtime, Nobody, Myers Angelic, Club Angelic, Distortion experimental). Actual package SHA and rerendered exact whole-file scores verified; RMS-matched common attenuation for audition only. Both ZIP integrity tests passed. Public Git generic fit helper/tests and aggregate evidence only. R7 exact-head remote CI not yet verified.
+
+
+## R8 — final broad vocal reconstruction and complete listening evidence
+
+Owner requested a major final improvement and all-vocal HTML comparison, then clarified that sound matching, not interface polish, is the primary objective. R7 exact-head CI passed (48956196499). Recovered the R7 research checkpoint, frozen R1/R6/R7 profiles, Quick4 recovery kit and pinned native renderer; retained prior hashes and original 21 measured dry/Main bindings. No factory overwrite, metric changes, CPU/latency optimization, new independent recording or verified complete pair for the remaining eight profiles.
+
+216 completed scored native proposals (126 broad corrections, 27 targeted corrections, nine additional Hop Out corrections, 54 linked-crest hypotheses across six voices). 45 training-eligible proposal receipts, 33 full-recording comparisons, zero new archived passes. Replayed a partially completed crest batch; duplicate interrupted invocations are not counted as additional distinct proposals. Structural candidates used bounded output-envelope correction, low-level preservation and linked peak expansion/compression. The final crest stage derives threshold and expansion/compression from signed crest deficit and high-level quantiles on the training prefix, then renders through the unchanged native cascade. No reference at inference. No independent transfer claim; previously inspected archived sections remain retrospective evidence.
+
+| Vocal | Retained full error | Best lower unqualified experiment |
+|---|---:|---:|
+| Myers | .572008 | .548609 |
+| Passionate | .604827 | .562927 |
+| Poor | .695509 | .693143 |
+| Lonely | .770748 | — |
+| Hop Out | .894409 | .343472 |
+| Speakerz | .948582 | .697139 |
+| UP | 1.139982 | .361475 |
+| SUWOO | 1.147428 | 1.018744 |
+| Overtime | 1.212060 | .625257 |
+| Nobody | 1.582642 | .894391 |
+| Plan | 2.001189 | 1.805722 |
+| Wait | 2.166134 | 1.945227 |
+| Free | 5.974250 | .658062 |
+| Club Muffle | 1.520893 | 1.474551 |
+| Club Gate | 1.808241 | 1.654513 |
+| Club Zaam | 2.024354 | 1.491627 |
+| Skellian | 2.061809 | 1.727381 |
+| Distortion | 4.524636 | 3.511078 |
+| Deep Voice | 4.770058 | 2.482364 |
+| Club Angelic | 5.170162 | 2.078391 |
+| Myers Angelic | 6.326400 | 2.095591 |
+
+Sixteen measured profiles have lower experimental errors than their previous best diagnostic or retained score. No new candidate passes all unchanged gates. Hop Out exact candidate SHA-256 59343e8852c18f9111148459126c66822cc4f12443a03a4fecc6b9bb925ab1d9, score .343472, band .328595 dB, envelope .626875 dB, crest .060779 dB, nominal/stress estimated true peaks -2.730853/-1.292102 dBTP, bit-exact repeat. One development leakage and one whole-file dropout prevent qualification. Overtime SHA-256 3c69f4f70e28e94f3f3d4fa0934642b602a45b62b6155a7d60f8a05a8eb55b46, score .625257, band .415626 dB, envelope 1.323736 dB, crest .338729 dB, gain difference 8.450121 dB, nominal/stress -6.074621/-.896959 dBTP, exact repeat; stereo-floor and level/peak veto. Speakerz .697139 passes stereo and peak but crest nonregression fails. Strongest UP/Free remain earlier experiments. Retained count 4/29 below .800; five more experimental under .800; 12 measured still above target; eight unverified (Deuce, Alchemist, Adynify, BabyStayDown, Benjifr, Luh Pray, Take2, Young Thug). No retained score below .500. Wobbly/Uhhuh historical pause unchanged.
+
+Owner-private listening lab includes all 29 frozen profiles, 21 exact archived paired comparisons and eight explicitly dry-only auditions on the same shared Free dry input at provisional tempo. 99 full-length stereo tracks (33.5756 minutes), 256 kbps MP3 embedded for offline convenience, optional 24-bit FLAC audition files; RMS-matched and common attenuation only for listening, scores computed on native float WAV before encoding. All paired retained/selected experimental scores reproduced within 2e-6. Synchronized sample-clock switching, blind X/Y, loop region, active-region focus, notes/preferences export, filters/sorting, lossless integrity verification. Final refreshed Hop Out/Overtime clips match the exact crest candidates above. Chromium in-memory evaluation of final HTML markup/script/audio passed 99/99 decodes with zero frame difference, playback/switching, blind comparisons, repeat/seek, rapid vocal selection, dry-only state, filters/sorting, verified lossless playback, corrupt-file rejection, notes export and 390px viewport overflow check; no page errors. Direct file navigation blocked by browser administrator policy, physical Windows/browser use unverified. Refresh initially omitted active-region metadata; restored from prior verified catalog and reran full browser tests successfully. This is a listening interface, not a new matching engine. Audition audio kept private, never committed to Git.
+
+Final owner-private artifacts:
+- Skell_Sound_Match_R8_Final_Listening_Lab.html, 86447403 bytes, SHA-256 e1017b0c1bd3cc21d1e5be72c4f00f80bf2447c6fbef1afca35d6261618ac7a0.
+- Skell_Sound_Match_R8_Final_Lossless_Audio.zip, 181259762 bytes, SHA-256 6837fbddb8210134fb761a0c1c704af6dcf07e9484cb522f40b759610dad7908.
+- Skell_Sound_Match_R8_final_research.zip, 11483227 bytes, 268 entries, SHA-256 886083999a58902999d18368957b83cb2641faadbbcfdcd88963a9477e7168cb; experimental presets, actual receipts, scripts, generic lab template and browser receipts/screenshots, no raw audio files or native source overlays. ZIP integrity verified.
+
+Goal remains below .800 on every complete vocal, ideally .500. The owner explicitly prioritizes sound accuracy over lab polish. Next sound-only investigation should address why reconstructed chains have absolute quiet-band power/leakage discrepancies and preserve original transient/level relationships, recover exact missing paired references, and validate on genuinely new same-preset dry/Main pairs. Do not count interface polish, lower unqualified scalar scores, or dry-only application as independent matching success.
