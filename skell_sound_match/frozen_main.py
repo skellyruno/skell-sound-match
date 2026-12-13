@@ -17,6 +17,7 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 from .transfer_guard import classify
+from .first_pass_diagnostics import raw_diagnostics
 from .wav_only.vocal_knob_search import Window, _features, _score
 
 
@@ -90,6 +91,7 @@ def apply(manifest_path, name, renderer, dry, output, bpm, main=None, confirmed_
             h, hl = render(hot, w/'hot-out.wav'); z, zl = render(src, w/'repeat.wav')
             metrics.update(nominal_peak=report['nominal_peak'], stress_peak=peak(h), repeat_exact=bool(np.array_equal(y,z) and lead==hl==zl))
             report['metrics'] = metrics
+            report['raw_diagnostics'] = raw_diagnostics(t, y, 44100)
             report['assessment'] = classify(profile, pair, metrics)
             report['main_pcm_sha256'] = pair['main_pcm_sha256']
         else:
