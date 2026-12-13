@@ -167,3 +167,7 @@ The owner requested larger sound improvements, explicitly authorizing reconstruc
 ## Owner direction — R14 sound matching above peak optimization
 
 The owner explicitly requests actual sound matching, not more peak-focused development. Stop dedicated peak/limiter optimization campaigns. Optimize tonal character, harmonics, dynamics, transient and breath behavior, frequency-dependent stereo and complete reverb/delay/modulation against the designated original Main using actual native rendering. Keep existing peak, absolute-level, component, chronology and repeatability checks as final qualification safeguards; do not relax or bypass them. A safer but worse-sounding match is not an improvement. Preserve all historical winners and the strict below-0.500 one-run goal on genuinely unseen pairs. No production promotion based on archival research alone.
+
+## Owner direction — consolidated R1 (2026-12-13)
+
+The visible active milestone is now R1 after R14. See docs/R1_CONSOLIDATED_SOUND_MATCH.md for the current catalog and limitations; older campaign reports are historical, not the active deliverable. Preserve the strongest measured research separately from the retained/approved states, and do not confuse retrospective listening selection with first-attempt qualification. Keep private recordings, preset bytes and listening HTML outside Git. Keep the active handoff minimal and preserve earlier work separately; do not remove dependencies or approved states. Sound-first direction remains unchanged.
