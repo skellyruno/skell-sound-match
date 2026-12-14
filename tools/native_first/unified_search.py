@@ -8,6 +8,7 @@ from compact_refine import append_correction, local_variants, earlier_variants
 from character_refine import transient_proposals, room_variants
 from joint_dynamics import joint_proposals
 from evidence_route import route_root_limit, wants_joint, gate_variants
+from root_coordinates import root_variants
 from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
@@ -188,12 +189,20 @@ def _joint(pool):
             pool.propose(q.label+'+'+label,q.lineage,lambda node=node:append_correction(d,node))
     if pool.calls<pool.budget-1:pool.round('joint-envelope-crest',joint)
 
-def _gate(pool):
+def _gate(pool,threshold_only=False):
     def probe(q):
         for label,d in gate_variants(decode(q.raw)):
+            if threshold_only and not label.startswith('gate-threshold-'):continue
             if pool.calls>=pool.budget-1:break
             pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
     if pool.calls<pool.budget-1:pool.round('gate-coordinates',probe)
+
+def _root_coordinates(pool):
+    q=pool.survivors[0];start=pool.calls;before=q.rank
+    for label,d in root_variants(decode(q.raw)):
+        if pool.calls>=pool.budget-1:break
+        pool.propose(q.label+'+root-'+label,q.lineage,lambda d=d:d)
+    pool.rounds.append(dict(name='nonlinear-root-coordinates',before=before,after=pool.survivors[0].rank,renders=pool.calls-start))
 
 def _extension(pool):
     def local(q):
@@ -213,7 +222,7 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
@@ -270,12 +279,14 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
     else:
         _refine(pool,True);pool.budget=max_renders;_character(pool)
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
-    if evidence_routing:_gate(pool)
-    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    if evidence_routing:_gate(pool,threshold_only=experimental_root)
+    if experimental_root:_root_coordinates(pool)
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False):
     """Separate benchmark refinement using the same tournament and proposals."""
     start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
-    if evidence_routing:_gate(pool)
-    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),elapsed_s=time.perf_counter()-start);return out,r
+    if evidence_routing:_gate(pool,threshold_only=experimental_root)
+    if experimental_root:_root_coordinates(pool)
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),elapsed_s=time.perf_counter()-start);return out,r
