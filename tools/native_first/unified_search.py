@@ -4,6 +4,7 @@ Cold starts never accept existing preset bytes. Refinement accepts exactly one
 locked preset. Whole-recording reference data must stay outside both searches.
 """
 from dataclasses import dataclass
+from compact_refine import append_correction, local_variants
 import copy
 import hashlib
 import json
@@ -139,10 +140,10 @@ def _refine(pool,full=False):
         d=decode(q.raw);pool.propose(q.label+'+spectral',q.lineage,lambda:append_native(d,spectrum(q.pcm,pool.t,.8)))
     def curve(q):
         d=decode(q.raw);g=d['globals']['outputDb'];ms=25.
-        pool.propose(q.label+'+curve',q.lineage,lambda:append_native(d,IDENTITY,node=curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
+        pool.propose(q.label+'+curve',q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     def temporal(q):
         d=decode(q.raw);g=d['globals']['outputDb'];ms=12.
-        pool.propose(q.label+'+temporal',q.lineage,lambda:append_native(d,IDENTITY,node=envelope_node(fit_temporal(q.pcm,pool.t,g,ms),ms,.8)))
+        pool.propose(q.label+'+temporal',q.lineage,lambda:append_correction(d,envelope_node(fit_temporal(q.pcm,pool.t,g,ms),ms,.8)))
     def band(q):
         d=decode(q.raw);g=d['globals']['outputDb'];pool.propose(q.label+'+band',q.lineage,lambda:append_native(d,IDENTITY,node=band_node(propose_band(q.pcm,pool.t,g,10.),10.,.8)))
     def coherent(q):
@@ -161,11 +162,25 @@ def _refine(pool,full=False):
         if pool.calls>=pool.budget-1:break
         pool.round(name,fn)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=30):
+def _extension(pool):
+    def local(q):
+        for label,d in local_variants(decode(q.raw)):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
+    pool.round('compact-local',local)
+    def timing(q):
+        d=decode(q.raw);g=d['globals']['outputDb']
+        for ms in (5.,80.):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
+    pool.round('alternate-time',timing)
+
+def search(dry,target,render_train,features,score,window,*,max_renders=40):
     """Cold-start tournament. Only dry and complete designated training prefix."""
+    if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
     if x.shape!=np.shape(target) or np.iscomplexobj(x) or np.iscomplexobj(target) or not np.isfinite(x).all() or np.mean(x.astype(float)**2)<1e-14:raise ValueError('invalid aligned dry training')
-    start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,max_renders);roots=RootEvidence(pool.t)
+    start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,min(max_renders,30));roots=RootEvidence(pool.t)
     settings=[dict(micGateOn=False),dict(micGateOn=True)]
     evidence=gate_proposals(x,pool.t)
     if evidence:settings.append(evidence[0])
@@ -182,8 +197,8 @@ def search(dry,target,render_train,features,score,window,*,max_renders=30):
                     lineage=f'gate-{i}/kind-{kind}';pool.propose(f'{lineage}/{taps}',lineage,lambda:append_native(d,mat,kind,128))
             except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:pool.rows.append(dict(label=f'root-{i}-{kind}',error=str(e)[:180]))
     if not pool.survivors:raise RuntimeError('no valid cold-start roots')
-    _refine(pool,True);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
 def refine(raw,target,render_train,features,score,window,*,max_renders=14):
     """Separate benchmark refinement using the same tournament and proposals."""
-    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_refine(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_refine(pool);_extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
