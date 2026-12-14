@@ -5,6 +5,7 @@ locked preset. Whole-recording reference data must stay outside both searches.
 """
 from dataclasses import dataclass
 from compact_refine import append_correction, local_variants, earlier_variants
+from character_refine import transient_proposals, room_variants
 from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
@@ -163,6 +164,20 @@ def _refine(pool,full=False):
         if pool.calls>=pool.budget-1:break
         pool.round(name,fn)
 
+def _character(pool):
+    def transients(q):
+        d=decode(q.raw)
+        for label,node in transient_proposals(q.pcm,pool.t,d['globals']['outputDb']):
+            pool.propose(q.label+'+'+label,q.lineage,lambda node=node:append_correction(d,node))
+    def room(q):
+        d=decode(q.raw)
+        for label,doc in room_variants(d):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda doc=doc:doc)
+    # Compare both existing survivors. Keep the same global render budget.
+    pool.round('native-transient-character',transients)
+    if pool.calls<pool.budget-1:pool.round('native-room-coordinates',room)
+
 def _extension(pool):
     def local(q):
         for label,d in local_variants(decode(q.raw)):
@@ -228,8 +243,8 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40):
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
-    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _refine(pool,True);pool.budget=max_renders;_character(pool);_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
 def refine(raw,target,render_train,features,score,window,*,max_renders=14):
     """Separate benchmark refinement using the same tournament and proposals."""
-    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_refine(pool);_extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool);_extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
