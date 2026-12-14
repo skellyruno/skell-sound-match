@@ -135,7 +135,15 @@ class Tournament:
     def finish(self):
         q=self.survivors[0];d=decode(q.raw);d['globals']['outputDb']=float(np.clip(d['globals']['outputDb']-q.lu,-24,24));raw=encode(d) if abs(q.lu)>.001 else q.raw
         y=self.render(raw);lu=float(self.meter.integrated_loudness(y)-self.tl)
-        return raw,dict(selected=q.label,selected_sha256=hashlib.sha256(raw).hexdigest(),rows=self.rows,rounds=self.rounds,native_training_renders=self.calls,deduplicated=self.hits,reference_feature_extractions=len(self.reference),train=self.score(self.reference['all'],self.features(y,RATE,self.window(0,len(self.t)/RATE))),train_lu=lu,independent=False,promotion=False)
+        m={k:self.score(self.reference[k],self.features(y,RATE,self.window(a/RATE,b/RATE))) for k,(a,b) in self.windows.items()}
+        rank=.7*m['all']['score']+.3*max(m['first']['score'],m['last']['score'])+.015*abs(lu)
+        # Calibration is a new native candidate, not a free post-selection edit.
+        # Preserve the exact previously rendered winner when calibration regresses.
+        attempted_sha=hashlib.sha256(raw).hexdigest()
+        accepted=math.isfinite(rank) and rank<=q.rank+1e-9
+        if raw==q.raw and not np.array_equal(y,q.pcm):raise ValueError('nonrepeatable final native PCM')
+        if not accepted:raw,y,lu,m,rank=q.raw,q.pcm,q.lu,q.metrics,q.rank
+        return raw,dict(selected=q.label,selected_sha256=hashlib.sha256(raw).hexdigest(),rows=self.rows,rounds=self.rounds,native_training_renders=self.calls,deduplicated=self.hits,reference_feature_extractions=len(self.reference),train=m['all'],train_lu=lu,final_rank=rank,calibration_attempt_sha256=attempted_sha,calibration_accepted=bool(accepted),independent=False,promotion=False)
 
 def _refine(pool,full=False):
     def gain(q):
