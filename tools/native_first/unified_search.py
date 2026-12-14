@@ -1,0 +1,189 @@
+"""One bounded native matching tournament. Analysis only; render callback owns DSP.
+
+Cold starts never accept existing preset bytes. Refinement accepts exactly one
+locked preset. Whole-recording reference data must stay outside both searches.
+"""
+from dataclasses import dataclass
+import copy
+import hashlib
+import json
+import math
+import time
+import numpy as np
+from scipy import signal
+import pyloudnorm as ln
+from native_package_io import encode, decode
+from one_shot_pipeline import neutral, append_native, curve_node, band_node
+from adaptive_gate import gate_proposals, staged_root_gain
+from spectral_balance import proposal as spectrum
+from temporal_fit import fit_temporal, envelope_node
+from window_dynamics import fit_window_curve
+from band_fit17 import propose_band
+from coherent_residual import propose_residual
+from skell_sound_match._shared_match.wet_evidence import propose_echo, native_echo_state
+
+RATE=44100
+IDENTITY=np.array([[1.,1.,1.,-1.]])
+
+class RootEvidence:
+    """Reuse target FFTs and normal equations for related root proposals."""
+    def __init__(self,target):
+        self.t=np.asarray(target,dtype=np.float32)
+        self.target_fft={}
+        self.fft_count=0
+        self.fft_hits=0
+    def _fft(self,a,n):
+        self.fft_count+=1
+        return np.fft.rfft(np.lib.stride_tricks.sliding_window_view(a,n,axis=0)[::n//4].transpose(0,2,1)*np.hanning(n)[None,:,None],axis=1)
+    def fit(self,x,kind,options):
+        """Yield (taps,reg,weight,coefficients) using the proven balanced basis."""
+        m=x.mean(1)
+        if kind==0:b=np.column_stack((m,(x[:,0]-x[:,1])*.5))
+        else:
+            p=m.astype(float)**2 if kind>=3 else np.mean(x.astype(float)**2,axis=1)
+            a,g,v,w=[np.sqrt(np.maximum(signal.lfilter([q],[1,q-1],p),1e-12)) for q in [-np.expm1(-1000/(RATE*ms)) for ms in (3,85 if kind>=3 else 90,85,350)]]
+            g=np.clip(np.maximum(a,g)/.063,.03,30)
+            b=np.column_stack((m,m*(np.clip(g**-.5,.2,4)-1),m*(np.clip(g**-.85,.1,6)-1)))
+            if kind in (2,4):b=np.column_stack((b,m*(np.clip(a/(v+1e-6),.2,4)-1),m*(np.clip(v/(w+1e-6),.2,4)-1),m*np.abs(m)/(.08+np.abs(m))))
+        grouped={}
+        for taps,reg,weight in options:
+            n=2048 if taps<=1025 else 8192 if taps<=4097 else 32768
+            grouped.setdefault(n,[]).append((taps,reg,weight))
+        for n,opts in grouped.items():
+            X=self._fft(b,n)
+            if n not in self.target_fft:self.target_fft[n]=self._fft(self.t,n)
+            else:self.fft_hits+=1
+            Y=self.target_fft[n];e=np.mean(np.abs(X[:,:,0])**2,axis=1);active=e>max(np.max(e)*1e-5,1e-12)
+            if not active.any():continue
+            normal={}
+            for taps,reg,weight in opts:
+                if weight not in normal:
+                    w=np.clip((np.median(e[active])/np.maximum(e,1e-12))**weight,.15,6.);w[~active]=.05
+                    Xw=X*np.sqrt(w)[:,None,None];Yw=Y*np.sqrt(w)[:,None,None]
+                    cov=np.einsum('nfi,nfj->fij',Xw.conj(),Xw,optimize=True);cross=np.einsum('nfi,nfj->fij',Xw.conj(),Yw,optimize=True)
+                    diag=np.maximum(np.diagonal(cov,axis1=1,axis2=2).real,0);floor=np.maximum(np.percentile(diag,75,axis=0)*.015,1e-10)
+                    normal[weight]=(cov,cross,diag+floor)
+                cov,cross,diag=normal[weight]
+                h=np.linalg.solve(cov+reg*diag[:,:,None]*np.eye(b.shape[1])[None],cross)
+                h*=np.minimum(1,8/np.maximum(abs(h),1e-12));z=np.fft.irfft(h,n=n,axis=0);z=np.concatenate([z[-128:],z[:taps-128]],axis=0)
+                z[:128]*=np.sin(np.linspace(0,np.pi/2,128))[:,None,None]**2;tail=min(512,(taps-128)//4);z[-tail:]*=np.cos(np.linspace(0,np.pi/2,tail))[:,None,None]**2
+                z*=min(1.,120/max(np.sum(abs(z),axis=(0,1))))
+                yield taps,reg,weight,z.reshape(taps,-1)
+
+@dataclass
+class Candidate:
+    raw: bytes
+    label: str
+    lineage: str
+    pcm: np.ndarray
+    rank: float
+    lu: float
+    metrics: dict
+
+class Tournament:
+    def __init__(self,target,render,features,score,window,max_renders):
+        if np.iscomplexobj(target):raise ValueError('complex target')
+        self.t=np.asarray(target,dtype=np.float32).copy()
+        if self.t.ndim!=2 or self.t.shape[1]!=2 or not 2*RATE<=len(self.t)<=30*RATE or not np.isfinite(self.t).all() or np.mean(self.t.astype(float)**2)<1e-14:raise ValueError('invalid training target')
+        if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
+        self.t.setflags(write=False);self.render_cb=render;self.features=features;self.score=score;self.window=window;self.budget=max_renders
+        cut=2*len(self.t)//3;self.windows={'all':(0,len(self.t)),'first':(0,cut),'last':(cut,len(self.t))}
+        self.reference={k:features(self.t,RATE,window(a/RATE,b/RATE)) for k,(a,b) in self.windows.items()}
+        self.meter=ln.Meter(RATE);self.tl=float(self.meter.integrated_loudness(self.t))
+        if not math.isfinite(self.tl):raise ValueError('undefined reference loudness')
+        self.calls=0;self.hits=0;self.seen=set();self.rows=[];self.survivors=[];self.rounds=[];self.neutrals={}
+    def render(self,raw):
+        if self.calls>=self.budget:raise RuntimeError('render budget exhausted')
+        self.calls+=1;y=np.asarray(self.render_cb(raw))
+        if y.shape!=self.t.shape or np.iscomplexobj(y) or not np.isfinite(y).all():raise ValueError('invalid native PCM')
+        return y.copy()
+    def offer(self,label,raw,lineage):
+        sha=hashlib.sha256(raw).hexdigest()
+        if sha in self.seen:self.hits+=1;return None
+        self.seen.add(sha)
+        if self.calls>=self.budget-1:return None # reserve exact final rerender
+        y=self.render(raw);lu=float(self.meter.integrated_loudness(y)-self.tl)
+        m={k:self.score(self.reference[k],self.features(y,RATE,self.window(a/RATE,b/RATE))) for k,(a,b) in self.windows.items()}
+        rank=.7*m['all']['score']+.3*max(m['first']['score'],m['last']['score'])+.015*abs(lu)
+        if not math.isfinite(rank):raise ValueError('nonfinite rank')
+        q=Candidate(raw,label,lineage,y,rank,lu,m)
+        self.rows.append(dict(label=label,lineage=lineage,sha256=sha,rank=rank,lu=lu,folds=m))
+        # Always keep champion; second survivor is the next best distinct root
+        # lineage where available. Neither is lost merely because a round starts.
+        pool=sorted(self.survivors+[q],key=lambda z:(z.rank,hashlib.sha256(z.raw).hexdigest()))
+        champion=pool[0];runner=next((v for v in pool[1:] if v.lineage!=champion.lineage),None)
+        if runner is None and len(pool)>1:runner=pool[1]
+        self.survivors=[champion]+([runner] if runner is not None else [])
+        return q
+    def propose(self,label,lineage,fn):
+        if self.calls>=self.budget-1:return
+        try:self.offer(label,encode(fn()),lineage)
+        except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:self.rows.append(dict(label=label,error=str(e)[:180]))
+    def round(self,name,proposer):
+        before=self.survivors[0].rank;start=self.calls
+        for q in tuple(self.survivors):
+            if self.calls>=self.budget-1:break
+            try:proposer(q)
+            except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:self.rows.append(dict(label=name,error=str(e)[:180]))
+        self.rounds.append(dict(name=name,before=before,after=self.survivors[0].rank,renders=self.calls-start))
+    def finish(self):
+        q=self.survivors[0];d=decode(q.raw);d['globals']['outputDb']=float(np.clip(d['globals']['outputDb']-q.lu,-24,24));raw=encode(d) if abs(q.lu)>.001 else q.raw
+        y=self.render(raw);lu=float(self.meter.integrated_loudness(y)-self.tl)
+        return raw,dict(selected=q.label,selected_sha256=hashlib.sha256(raw).hexdigest(),rows=self.rows,rounds=self.rounds,native_training_renders=self.calls,deduplicated=self.hits,reference_feature_extractions=len(self.reference),train=self.score(self.reference['all'],self.features(y,RATE,self.window(0,len(self.t)/RATE))),train_lu=lu,independent=False,promotion=False)
+
+def _refine(pool,full=False):
+    def gain(q):
+        d=decode(q.raw)
+        if abs(q.lu)>.05 and d['chain'][0]['type']==59:pool.propose(q.label+'+internal-gain',q.lineage,lambda:staged_root_gain(d,-q.lu))
+    def tone(q):
+        d=decode(q.raw);pool.propose(q.label+'+spectral',q.lineage,lambda:append_native(d,spectrum(q.pcm,pool.t,.8)))
+    def curve(q):
+        d=decode(q.raw);g=d['globals']['outputDb'];ms=25.
+        pool.propose(q.label+'+curve',q.lineage,lambda:append_native(d,IDENTITY,node=curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
+    def temporal(q):
+        d=decode(q.raw);g=d['globals']['outputDb'];ms=12.
+        pool.propose(q.label+'+temporal',q.lineage,lambda:append_native(d,IDENTITY,node=envelope_node(fit_temporal(q.pcm,pool.t,g,ms),ms,.8)))
+    def band(q):
+        d=decode(q.raw);g=d['globals']['outputDb'];pool.propose(q.label+'+band',q.lineage,lambda:append_native(d,IDENTITY,node=band_node(propose_band(q.pcm,pool.t,g,10.),10.,.8)))
+    def coherent(q):
+        d=decode(q.raw);pool.propose(q.label+'+coherent',q.lineage,lambda:append_native(d,propose_residual(q.pcm,pool.t,.7,513),lead=128))
+    def wet(q):
+        if len(pool.t)<3*RATE:return
+        evidence=propose_echo(q.pcm,pool.t)
+        if evidence is None:return
+        d=append_native(decode(q.raw),IDENTITY)
+        slot=[s for s in d['chain'] if s['enabled']][-1]
+        slot['nativeMatchState']=json.dumps(native_echo_state(evidence,.8),separators=(',',':'),allow_nan=False)
+        pool.propose(q.label+'+echo',q.lineage,lambda:d)
+    stages=[('gain',gain),('spectrum',tone),('curve',curve),('temporal',temporal),('wet',wet),('band',band),('coherent',coherent)]
+    if full:stages.extend([('spectrum2',tone),('temporal2',temporal)])
+    for name,fn in stages:
+        if pool.calls>=pool.budget-1:break
+        pool.round(name,fn)
+
+def search(dry,target,render_train,features,score,window,*,max_renders=30):
+    """Cold-start tournament. Only dry and complete designated training prefix."""
+    x=np.asarray(dry)
+    if x.shape!=np.shape(target) or np.iscomplexobj(x) or np.iscomplexobj(target) or not np.isfinite(x).all() or np.mean(x.astype(float)**2)<1e-14:raise ValueError('invalid aligned dry training')
+    start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,max_renders);roots=RootEvidence(pool.t)
+    settings=[dict(micGateOn=False),dict(micGateOn=True)]
+    evidence=gate_proposals(x,pool.t)
+    if evidence:settings.append(evidence[0])
+    for i,params in enumerate(settings):
+        if pool.calls>=min(15,max_renders-3):break
+        d=neutral(params['micGateOn']);d['globals'].update(params);dry_pcm=pool.render(encode(d))
+        # Preserve short and long nonlinear model families from earlier runs.
+        menu=((0,[(1025,.012,.45)]),(2,[(1025,.006,.2),(4097,.015,.35)]),(4,[(4097,.012,.35)])) if i<2 else ((2,[(2049,.009,.25)]),(4,[(2049,.018,.5)]))
+        for kind,options in menu:
+            if pool.calls>=min(15,max_renders-3):break
+            try:
+                for taps,reg,weight,mat in roots.fit(dry_pcm,kind,options):
+                    if pool.calls>=min(15,max_renders-3):break
+                    lineage=f'gate-{i}/kind-{kind}';pool.propose(f'{lineage}/{taps}',lineage,lambda:append_native(d,mat,kind,128))
+            except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:pool.rows.append(dict(label=f'root-{i}-{kind}',error=str(e)[:180]))
+    if not pool.survivors:raise RuntimeError('no valid cold-start roots')
+    _refine(pool,True);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+
+def refine(raw,target,render_train,features,score,window,*,max_renders=14):
+    """Separate benchmark refinement using the same tournament and proposals."""
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_refine(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
