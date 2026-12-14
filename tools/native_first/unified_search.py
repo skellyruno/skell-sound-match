@@ -4,7 +4,8 @@ Cold starts never accept existing preset bytes. Refinement accepts exactly one
 locked preset. Whole-recording reference data must stay outside both searches.
 """
 from dataclasses import dataclass
-from compact_refine import append_correction, local_variants
+from compact_refine import append_correction, local_variants, earlier_variants
+from pitch_evidence import pitch_evidence, pitch_start
 import copy
 import hashlib
 import json
@@ -167,6 +168,11 @@ def _extension(pool):
         for label,d in local_variants(decode(q.raw)):
             if pool.calls>=pool.budget-1:break
             pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
+    def earlier(q):
+        for label,d in earlier_variants(decode(q.raw)):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
+    pool.round('earlier-dynamics',earlier)
     pool.round('compact-local',local)
     def timing(q):
         d=decode(q.raw);g=d['globals']['outputDb']
@@ -197,7 +203,18 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40):
                     lineage=f'gate-{i}/kind-{kind}';pool.propose(f'{lineage}/{taps}',lineage,lambda:append_native(d,mat,kind,128))
             except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:pool.rows.append(dict(label=f'root-{i}-{kind}',error=str(e)[:180]))
     if not pool.survivors:raise RuntimeError('no valid cold-start roots')
-    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    pitch=pitch_evidence(x,pool.t)
+    if pitch is not None:
+        # Strong paired pitch evidence opens a new lineage inside the same tournament.
+        # Use spectral transfer first: phase mismatch in a shifted voice is expected.
+        for formant in (0.,float(pitch['semitones']*.5)):
+            if pool.calls>=pool.budget-3:break
+            d=pitch_start(neutral(False),pitch['semitones'],formant);pcm=pool.render(encode(d));lineage='pitch/'+str(formant)
+            pool.propose(lineage+'/spectrum',lineage,lambda:append_native(d,spectrum(pcm,pool.t,1.,10.)))
+            for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
+                if pool.calls>=pool.budget-2:break
+                pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
+    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
 def refine(raw,target,render_train,features,score,window,*,max_renders=14):
     """Separate benchmark refinement using the same tournament and proposals."""
