@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from compact_refine import append_correction, local_variants, earlier_variants
 from character_refine import transient_proposals, room_variants
 from joint_dynamics import joint_proposals
+from evidence_route import route_root_limit, wants_joint, gate_variants
 from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
@@ -187,6 +188,13 @@ def _joint(pool):
             pool.propose(q.label+'+'+label,q.lineage,lambda node=node:append_correction(d,node))
     if pool.calls<pool.budget-1:pool.round('joint-envelope-crest',joint)
 
+def _gate(pool):
+    def probe(q):
+        for label,d in gate_variants(decode(q.raw)):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
+    if pool.calls<pool.budget-1:pool.round('gate-coordinates',probe)
+
 def _extension(pool):
     def local(q):
         for label,d in local_variants(decode(q.raw)):
@@ -205,29 +213,32 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
     if x.shape!=np.shape(target) or np.iscomplexobj(x) or np.iscomplexobj(target) or not np.isfinite(x).all() or np.mean(x.astype(float)**2)<1e-14:raise ValueError('invalid aligned dry training')
     start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,min(max_renders,30));roots=RootEvidence(pool.t)
+    pitch=pitch_evidence(x,pool.t) if evidence_routing else None
+    room=bool(pitch is not None and room_evidence(x,pool.t))
+    root_limit=route_root_limit(pitch,room,max_renders) if evidence_routing else min(15,max_renders-3)
     settings=[dict(micGateOn=False),dict(micGateOn=True)]
     evidence=gate_proposals(x,pool.t)
     if evidence:settings.append(evidence[0])
     for i,params in enumerate(settings):
-        if pool.calls>=min(15,max_renders-3):break
+        if pool.calls>=root_limit:break
         d=neutral(params['micGateOn']);d['globals'].update(params);dry_pcm=pool.render(encode(d))
         # Preserve short and long nonlinear model families from earlier runs.
         menu=((0,[(1025,.012,.45)]),(2,[(1025,.006,.2),(4097,.015,.35)]),(4,[(4097,.012,.35)])) if i<2 else ((2,[(2049,.009,.25)]),(4,[(2049,.018,.5)]))
         for kind,options in menu:
-            if pool.calls>=min(15,max_renders-3):break
+            if pool.calls>=root_limit:break
             try:
                 for taps,reg,weight,mat in roots.fit(dry_pcm,kind,options):
-                    if pool.calls>=min(15,max_renders-3):break
+                    if pool.calls>=root_limit:break
                     lineage=f'gate-{i}/kind-{kind}';pool.propose(f'{lineage}/{taps}',lineage,lambda:append_native(d,mat,kind,128))
             except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:pool.rows.append(dict(label=f'root-{i}-{kind}',error=str(e)[:180]))
     if not pool.survivors:raise RuntimeError('no valid cold-start roots')
-    pitch=pitch_evidence(x,pool.t)
+    if not evidence_routing:pitch=pitch_evidence(x,pool.t)
     room=bool(pitch is not None and room_evidence(x,pool.t))
     if room:
         # Pitch-plus-room starts compete with the same existing root survivors.
@@ -242,7 +253,7 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
             d=decode(q.raw);g=d['globals']['outputDb'];ms=25.
             pool.propose(q.label+'+room-curve',q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
         pool.round('pitch-room-curve',room_curve)
-    if pitch is not None:
+    if pitch is not None and not (evidence_routing and room):
         # Strong paired pitch evidence opens a new lineage inside the same tournament.
         # Use spectral transfer first: phase mismatch in a shifted voice is expected.
         for formant in (0.,float(pitch['semitones']*.5)):
@@ -252,12 +263,19 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
-    _refine(pool,True);pool.budget=max_renders;_character(pool)
-    if experimental_joint:_joint(pool)
-    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    if evidence_routing and room:
+        pool.budget=max_renders
+        _character(pool)
+        _refine(pool,True)
+    else:
+        _refine(pool,True);pool.budget=max_renders;_character(pool)
+    if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
+    if evidence_routing:_gate(pool)
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False):
     """Separate benchmark refinement using the same tournament and proposals."""
     start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
-    if experimental_joint:_joint(pool)
-    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),elapsed_s=time.perf_counter()-start);return out,r
+    if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
+    if evidence_routing:_gate(pool)
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),elapsed_s=time.perf_counter()-start);return out,r
