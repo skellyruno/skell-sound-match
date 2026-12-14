@@ -114,10 +114,16 @@ def _features(audio: np.ndarray, sr: int, window: Window) -> dict:
     hop = max(64, round(sr * .010))
     mid = (x[:, 0] + x[:, 1]) / 2
     side = (x[:, 0] - x[:, 1]) / 2
-    env = []
-    for s in range(0, len(mid) - win + 1, hop):
-        env.append(math.sqrt(float(np.mean(mid[s:s + win] ** 2)) + 1e-14))
-    env = np.asarray(env)
+    # Batch the same contiguous RMS windows; preserve the original dtype,
+    # per-window reduction order, scalar sqrt, floor and hop exactly.
+    if len(mid) >= win:
+        windows = np.lib.stride_tricks.sliding_window_view(mid, win)[::hop]
+        # Bounded scratch space even for long, high-rate recordings.
+        power = np.concatenate([np.mean(windows[i:i + 256] ** 2, axis=1)
+                                for i in range(0, len(windows), 256)])
+        env = np.asarray([math.sqrt(float(v) + 1e-14) for v in power])
+    else:
+        env = np.asarray([])
     rms = math.sqrt(float(np.mean(x ** 2)) + 1e-14)
     mid_rms = math.sqrt(float(np.mean(mid ** 2)) + 1e-14)
     side_rms = math.sqrt(float(np.mean(side ** 2)) + 1e-14)
