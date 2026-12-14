@@ -43,3 +43,20 @@ def pitch_start(doc,semitones,formant=0.):
     if any(s['enabled'] or s['type']!=0 for s in d['chain']):raise ValueError('pitch start requires neutral rack')
     d['chain'][0]=dict(slotId=0,type=30,enabled=True,wet=1.,params=[.5+semitones/24,.5+formant/24,1.,1.]+[.5]*12)
     return d
+
+def pitch_room_start(doc,semitones,formant,wet):
+    """Native room challenger following native pitch; no fitted prior state."""
+    if not np.isfinite(wet) or not 0<=wet<=1:raise ValueError('invalid room wet')
+    d=pitch_start(doc,semitones,formant)
+    d['chain'][1]=dict(slotId=1,type=18,enabled=True,wet=float(wet),params=[.6,.6,.06,.25]+[.5]*12)
+    return d
+
+def room_evidence(dry,target):
+    """Strong target side-energy increase; not a claim of exact reverb identity."""
+    if np.iscomplexobj(dry) or np.iscomplexobj(target):raise ValueError('complex room evidence')
+    x,t=(np.asarray(v,dtype=np.float64) for v in (dry,target))
+    if x.shape!=t.shape or x.ndim!=2 or x.shape[1]!=2 or not RATE*2<=len(x)<=RATE*30 or any(not np.isfinite(v).all() for v in (x,t)):raise ValueError('invalid room evidence')
+    def width(v):
+        mid=v.mean(1);side=(v[:,0]-v[:,1])*.5
+        return max(-40.,10*np.log10(max(np.mean(side*side),1e-14)/max(np.mean(mid*mid),1e-14)))
+    return bool(width(t)>width(x)+12 and width(t)>-15)

@@ -5,7 +5,7 @@ locked preset. Whole-recording reference data must stay outside both searches.
 """
 from dataclasses import dataclass
 from compact_refine import append_correction, local_variants, earlier_variants
-from pitch_evidence import pitch_evidence, pitch_start
+from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
 import json
@@ -204,6 +204,20 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40):
             except (ValueError,RuntimeError,np.linalg.LinAlgError) as e:pool.rows.append(dict(label=f'root-{i}-{kind}',error=str(e)[:180]))
     if not pool.survivors:raise RuntimeError('no valid cold-start roots')
     pitch=pitch_evidence(x,pool.t)
+    room=bool(pitch is not None and room_evidence(x,pool.t))
+    if room:
+        # Pitch-plus-room starts compete with the same existing root survivors.
+        # These generic settings are not retrieved fitted presets.
+        for formant in (0.,float(pitch['semitones']*.5)):
+            for wet in (.65,.9):
+                if pool.calls>=pool.budget-3:break
+                d=pitch_room_start(neutral(False),pitch['semitones'],formant,wet);pcm=pool.render(encode(d));lineage='pitch-room/'+str(formant)+'/'+str(wet)
+                pool.propose(lineage+'/spectrum',lineage,lambda:append_native(d,spectrum(pcm,pool.t,1.,10.)))
+        def room_curve(q):
+            if not q.lineage.startswith('pitch-room/'):return
+            d=decode(q.raw);g=d['globals']['outputDb'];ms=25.
+            pool.propose(q.label+'+room-curve',q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
+        pool.round('pitch-room-curve',room_curve)
     if pitch is not None:
         # Strong paired pitch evidence opens a new lineage inside the same tournament.
         # Use spectral transfer first: phase mismatch in a shifted voice is expected.
@@ -214,7 +228,7 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40):
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
-    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _refine(pool,True);pool.budget=max_renders;_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
 def refine(raw,target,render_train,features,score,window,*,max_renders=14):
     """Separate benchmark refinement using the same tournament and proposals."""

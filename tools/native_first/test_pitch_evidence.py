@@ -27,3 +27,15 @@ def test_package():
 def test_invalid():
     x=tone(220);y=x.copy();y[0,0]=np.nan
     with pytest.raises(ValueError):pitch_evidence(x,y)
+
+def test_room_evidence_and_package():
+    from pitch_evidence import room_evidence,pitch_room_start
+    x=tone(220);y=x.copy();y[:,1]*=-1
+    assert room_evidence(x,y) and not room_evidence(x,x)
+    d=pitch_room_start(neutral(),-12,-6,.65);assert d['chain'][0]['type']==30 and d['chain'][1]['type']==18 and d['chain'][1]['wet']==.65
+    with pytest.raises(ValueError):pitch_room_start(neutral(),-12,0,1.1)
+
+def test_room_rejects_complex():
+    from pitch_evidence import room_evidence
+    x=tone(220)
+    with pytest.raises(ValueError):room_evidence(x,x.astype(complex))
