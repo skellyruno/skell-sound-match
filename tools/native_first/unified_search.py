@@ -6,6 +6,7 @@ locked preset. Whole-recording reference data must stay outside both searches.
 from dataclasses import dataclass
 from compact_refine import append_correction, local_variants, earlier_variants
 from character_refine import transient_proposals, room_variants
+from joint_dynamics import joint_proposals
 from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
@@ -178,6 +179,14 @@ def _character(pool):
     pool.round('native-transient-character',transients)
     if pool.calls<pool.budget-1:pool.round('native-room-coordinates',room)
 
+def _joint(pool):
+    def joint(q):
+        d=decode(q.raw)
+        for label,node in joint_proposals(q.pcm,pool.t,d['globals']['outputDb']):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda node=node:append_correction(d,node))
+    if pool.calls<pool.budget-1:pool.round('joint-envelope-crest',joint)
+
 def _extension(pool):
     def local(q):
         for label,d in local_variants(decode(q.raw)):
@@ -196,7 +205,7 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
@@ -243,8 +252,12 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40):
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
-    _refine(pool,True);pool.budget=max_renders;_character(pool);_extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _refine(pool,True);pool.budget=max_renders;_character(pool)
+    if experimental_joint:_joint(pool)
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False):
     """Separate benchmark refinement using the same tournament and proposals."""
-    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool);_extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',elapsed_s=time.perf_counter()-start);return out,r
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
+    if experimental_joint:_joint(pool)
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),elapsed_s=time.perf_counter()-start);return out,r
