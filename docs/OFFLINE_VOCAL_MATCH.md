@@ -1,5 +1,7 @@
 # Offline vocal matching
 
+[Final results for 16 December 2026](SOUND_MATCH_FINAL_RESULTS_2026-12-16.md)
+
 Use 44.1 kHz mono or stereo WAV files. Each command creates a new output. The
 existing modes, preset state and gates are unchanged.
 
