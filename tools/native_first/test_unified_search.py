@@ -55,3 +55,17 @@ def test_bad_target(audio,bad):
 def test_bad_render(audio):
     pool=Tournament(audio,lambda raw:audio[:1],_features,_score,Window,8)
     with pytest.raises(ValueError):pool.offer('bad',encode(neutral()),'A')
+
+def test_shared_impulse_preserves_taper(audio, monkeypatch):
+    options = [(513, .01, .2), (1025, .01, .2), (769, .01, .2)]
+    expected = [next(RootEvidence(audio).fit(audio, 4, [o]))[-1] for o in options]
+    calls = []
+    original = np.linalg.solve
+    def count(*args):
+        calls.append(1)
+        return original(*args)
+    monkeypatch.setattr(np.linalg, "solve", count)
+    results = list(RootEvidence(audio).fit(audio, 4, options))
+    assert len(calls) == 1
+    for actual, ref in zip(results, expected):
+        np.testing.assert_array_equal(actual[-1], ref)
