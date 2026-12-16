@@ -1,12 +1,27 @@
 """Skelly Sound Match: comparison, stage analysis and read-only preset inspection."""
 import argparse
 import json
+import os
+import sys
+import subprocess
+from pathlib import Path
 from .core import Audio, compare, gain_audio, load_wav, split_audio, optimize_gain
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Skelly Sound Match: safe offline measurements")
+    # Single supported native matching entry. Keep legacy research commands
+    # reproducible without exposing them as alternative native engines.
+    if sys.argv[1:2] == ['match']:
+        root = Path(__file__).resolve().parent.parent
+        entry = root / 'tools' / 'native_first' / 'run_unified_match.py'
+        if not entry.is_file():
+            raise SystemExit('Native matching requires the Sound Match source checkout')
+        env = os.environ.copy()
+        env['PYTHONPATH'] = str(root) + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+        raise SystemExit(subprocess.call([sys.executable, str(entry), *sys.argv[2:]], env=env))
+    p = argparse.ArgumentParser(description="Skelly Sound Match: native match and offline measurements")
     sub = p.add_subparsers(dest="command", required=True)
+    sub.add_parser("match", help="Authoritative native matching: paired, style, or song; run match --help")
     c = sub.add_parser("compare", help="Compare reference and same-length candidate WAVs")
     c.add_argument("reference")
     c.add_argument("candidate")
@@ -41,7 +56,7 @@ def main() -> None:
     render.add_argument("output")
     fst = sub.add_parser("inspect-fst", help="Read-only inspection of FL Studio mixer-track presets")
     fst.add_argument("paths", nargs="+")
-    render = sub.add_parser("render-match", help="Offline 44.1 kHz stereo matching")
+    render = sub.add_parser("render-match", help="Legacy offline research replay; use match for native matching")
     render.add_argument("mode", choices=["style", "fast-style", "paired", "one-shot", "memory", "vocal-states"])
     render.add_argument("source", help="New take or rendered chain to process")
     render.add_argument("target", help="Reference training excerpt")
@@ -51,6 +66,7 @@ def main() -> None:
     render.add_argument("--dry", help="Dry take aligned to source")
     args = p.parse_args()
     if args.command == "render-match":
+        print("Legacy research-only renderer; use `match` for native presets.", file=sys.stderr)
         from .oneshot import render_match
         render_match(args)
         return
@@ -69,7 +85,6 @@ def main() -> None:
         out = analyze_interactions(*(load_wav(p) for p in (args.dry, args.recording, args.main, args.combined)), window=tuple(args.window))
     elif args.command == "serialfit":
         from dataclasses import asdict
-        from pathlib import Path
         from .serial_calibration import fit_serial, render_serial, evaluate_sections, probe_direct_path, apply_stage
         paths = (args.dry, args.recording, args.main, args.combined)
         dry, rec, main_only, combined = [load_wav(path) for path in paths]
@@ -105,7 +120,6 @@ def main() -> None:
         report_path.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
         out=result
     elif args.command == "serialrender":
-        from pathlib import Path
         from .serial_calibration import SerialModel,render_serial,safe_for_preview
         import soundfile as sf
         path=Path(args.output)

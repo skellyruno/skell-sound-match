@@ -98,13 +98,11 @@ def style_native(source, target, render_train, *, max_renders=16, locked=None, e
         return np.concatenate(parts)
     def features(x,rate,window):
         lo,hi=round(window.start*rate),round(window.end*rate)
-        ds=[]
-        for i in range(len(takes)):
-            a,b=max(lo,i*n),min(hi,(i+1)*n)
-            if b-a>=RATE:
-                ds.append(style_features(x[a:b],rate,Window(0,(b-a)/rate)))
-        if not ds:raise ValueError('insufficient per-take fold')
-        return ds
+        # Tournament folds refer to a fraction of each take, not to a
+        # contiguous range crossing a concatenation boundary.
+        a,b=round(lo/len(takes)),round(hi/len(takes))
+        if not 0<=a<b<=n or b-a<RATE:raise ValueError('insufficient per-take fold')
+        return [style_features(x[i*n+a:i*n+b],rate,Window(0,(b-a)/rate)) for i in range(len(takes))]
     def score(ignored,b):
         rows=[style_score(descriptor,v) for v in b]
         # Equal weight per take, with a worst-take guard in the training rank.
@@ -149,7 +147,7 @@ def style_native(source, target, render_train, *, max_renders=16, locked=None, e
     for name,fn in stages:
         if pool.calls<pool.budget-1:pool.round(name,fn)
     raw,receipt=pool.finish()
-    receipt.update(metric='style-distribution-v1',selection_metric='style-multitake-mean-worst-v1' if len(takes)>1 else 'style-distribution-v1',paired=False,
+    receipt.update(metric='style-distribution-v1',selection_metric='style-multitake-mean-worst-v2' if len(takes)>1 else 'style-distribution-v1',paired=False,
                    training_frames=total,reference_frames=len(t),training_takes=len(takes),frames_per_take=n,
                    processor_invocations=native_calls,scope='native unpaired training research',promotion=False)
     return raw,receipt
@@ -157,11 +155,12 @@ def style_native(source, target, render_train, *, max_renders=16, locked=None, e
 
 def match(source, reference, render_train, *, kind, same_take=False, locked=None,
           max_renders=16, role='all_vocals', separator=None, vocal_backend=None,
-          instrumental_context=None, song_window=None, extra_sources=(), adaptive_context=False, phrase_balanced=False, physical_coordinates=False):
+          instrumental_context=None, song_window=None, extra_sources=(), adaptive_context=False, phrase_balanced=False, physical_coordinates=False, role_references=None):
     """One entry, three input preparations, no competing production renderers."""
     source=audio(source,minimum=3*RATE)
     if adaptive_context and (kind!='song' or instrumental_context is None):raise ValueError('adaptive context requires song and instrumental context')
     if (phrase_balanced or physical_coordinates) and kind!='paired':raise ValueError('paired proposal requires aligned evidence')
+    if role_references is not None and kind!='song':raise ValueError('role references require song mode')
     if kind=='paired':
         if extra_sources:raise ValueError('additional unpaired takes are not aligned pair evidence')
         from unified_search import search,refine
@@ -191,7 +190,7 @@ def match(source, reference, render_train, *, kind, same_take=False, locked=None
             from guided_vocal import estimate_vocals, estimate_vocals_adaptive
             estimate=estimate_vocals_adaptive if adaptive_context else estimate_vocals
             vocal_backend=lambda x,r:estimate(x,r,instrumental_context)
-        target,_,metadata=prepare_song(song[a:b],RATE,role,separator=separator,vocal_backend=vocal_backend)
+        target,_,metadata=prepare_song(song[a:b],RATE,role,separator=separator,vocal_backend=vocal_backend,role_references=role_references)
         metadata.update(song_training_frames=[a,b],song_total_frames=len(song),adaptive_context=bool(adaptive_context))
     elif kind=='style':
         target=audio(reference,minimum=3*RATE)

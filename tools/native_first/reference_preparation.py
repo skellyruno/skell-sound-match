@@ -47,7 +47,7 @@ def profile(x):
                 side_mid_db=float(width), high_mid_db=float(10*np.log10(power(3500,10000)/power(350,2000))))
 
 
-def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None):
+def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None, role_references=None):
     """Prepare one bounded excerpt. A learned vocal backend may be injected.
 
     The backend must return a vocal estimate of identical geometry. Role
@@ -57,12 +57,18 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     mix = audio(mix)
     if rate != RATE or len(mix)>RATE*30 or role not in (*ROLES,'all_vocals'):
         raise ValueError('44.1 kHz excerpt <=30s and valid vocal role required')
-    if separator is None:
+    if separator is None and role_references is None:
         from skell_sound_match.song_stems import separate as separator
     v = audio(vocal_backend(mix.copy(),rate)) if vocal_backend is not None else mix
     if v.shape != mix.shape:
         raise ValueError('vocal backend changed geometry')
-    s = separator(v,rate)
+    if role_references is not None:
+        if vocal_backend is None:raise ValueError("role-guided preparation requires a vocal-isolation backend")
+        if role != "all_vocals" and role not in role_references:raise ValueError("selected role needs a labelled reference")
+        from role_guidance import estimate_roles
+        s=estimate_roles(v,rate,role_references)
+    else:
+        s = separator(v,rate)
     roles = {k:audio(s[k]) for k in ROLES}
     if any(a.shape != mix.shape for a in roles.values()):
         raise ValueError('role geometry mismatch')
@@ -81,7 +87,8 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
                 ground_truth_verified=False, paired=False, character=profile(selected))
     total_energy=max(float(np.mean(vocal.astype(float)**2)),1e-14)
     meta['role_evidence']={k:dict(energy_relative_to_vocal_db=float(10*np.log10(max(float(np.mean(v.astype(float)**2)),1e-14)/total_energy)),verified=False) for k,v in roles.items()}
-    meta['role_labels']='heuristic acoustic candidates; no role confidence or accuracy assertion'
+    meta['role_labels']='reference-guided estimates; not verified roles' if role_references is not None else 'heuristic acoustic candidates; no role confidence or accuracy assertion'
+    meta['role_reference_keys']=sorted(role_references) if role_references is not None else []
     return selected, dict(roles,all_vocals=vocal,unassigned_vocals=residual_vocal,instrumental=instrumental), meta
 
 
