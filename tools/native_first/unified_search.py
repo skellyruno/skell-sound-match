@@ -22,6 +22,7 @@ from native_package_io import encode, decode
 from one_shot_pipeline import neutral, append_native, curve_node, band_node
 from adaptive_gate import gate_proposals, staged_root_gain
 from spectral_balance import proposal as spectrum
+from fast_spectral_proposal import proposal as fast_spectrum
 from temporal_fit import fit_temporal, envelope_node
 from window_dynamics import fit_window_curve
 from band_fit17 import propose_band
@@ -170,6 +171,8 @@ def _refine(pool,full=False):
         if abs(q.lu)>.05 and d['chain'][0]['type']==59:pool.propose(q.label+'+internal-gain',q.lineage,lambda:staged_root_gain(d,-q.lu))
     def tone(q):
         d=decode(q.raw);pool.propose(q.label+'+spectral',q.lineage,lambda:append_native(d,spectrum(q.pcm,pool.t,.8)))
+    def fast_tone(q):
+        d=decode(q.raw);pool.propose(q.label+'+power-domain-tone',q.lineage,lambda:append_native(d,fast_spectrum(q.pcm,pool.t)))
     def curve(q):
         d=decode(q.raw);g=d['globals']['outputDb'];ms=25.
         pool.propose(q.label+'+curve',q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
@@ -189,6 +192,7 @@ def _refine(pool,full=False):
         slot['nativeMatchState']=json.dumps(native_echo_state(evidence,.8),separators=(',',':'),allow_nan=False)
         pool.propose(q.label+'+echo',q.lineage,lambda:d)
     stages=[('gain',gain),('spectrum',tone),('curve',curve),('temporal',temporal),('wet',wet),('band',band),('coherent',coherent)]
+    if getattr(pool,'r1_fast_spectral',False):stages.insert(2,('power-domain-tone',fast_tone))
     if full:stages.extend([('spectrum2',tone),('temporal2',temporal)])
     for name,fn in stages:
         if pool.calls>=pool.budget-1:break
@@ -249,12 +253,13 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
     if x.shape!=np.shape(target) or np.iscomplexobj(x) or np.iscomplexobj(target) or not np.isfinite(x).all() or np.mean(x.astype(float)**2)<1e-14:raise ValueError('invalid aligned dry training')
     start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,min(max_renders,30));roots=RootEvidence(pool.t)
+    pool.r1_fast_spectral=bool(r1_fast_spectral)
     pitch=pitch_evidence(x,pool.t) if evidence_routing else None
     room=bool(pitch is not None and room_evidence(x,pool.t))
     root_limit=route_root_limit(pitch,room,max_renders) if evidence_routing else min(15,max_renders-3)
@@ -308,12 +313,12 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False):
     """Separate benchmark refinement using the same tournament and proposals."""
-    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.r1_fast_spectral=bool(r1_fast_spectral);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),elapsed_s=time.perf_counter()-start);return out,r
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),elapsed_s=time.perf_counter()-start);return out,r
