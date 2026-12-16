@@ -203,6 +203,17 @@ def _refine(pool,full=False):
         if pool.calls>=pool.budget-1:break
         pool.round(name,fn)
 
+def _formant(pool):
+    from formant_evidence import formant_evidence, variants
+    def propose(q):
+        d=decode(q.raw)
+        if not any(s['enabled'] and s['type']==30 for s in d['chain']):return
+        evidence=formant_evidence(q.pcm,pool.t)
+        for label,doc in variants(d,evidence):
+            if pool.calls>=pool.budget-1:break
+            pool.propose(q.label+'+'+label,q.lineage,lambda doc=doc:doc)
+    if pool.calls<pool.budget-1:pool.round('voiced-formant-evidence',propose)
+
 def _physical(pool,limit=6):
     """Use existing candidate bytes and renderer, never a separate solver."""
     start=pool.calls
@@ -267,7 +278,7 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False,r1_formant_evidence=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
@@ -318,6 +329,7 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
+    if r1_formant_evidence:_formant(pool)
     if r1_physical_coordinates:_physical(pool)
     if evidence_routing and room:
         pool.budget=max_renders
@@ -328,14 +340,15 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),r1_formant_evidence=bool(r1_formant_evidence),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False,r1_formant_evidence=False):
     """Separate benchmark refinement using the same tournament and proposals."""
     start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.r1_fast_spectral=bool(r1_fast_spectral);pool.r1_state_balanced=bool(r1_state_balanced);pool.r1_phrase_balanced=bool(r1_phrase_balanced);pool.offer('locked',raw,'benchmark')
+    if r1_formant_evidence:_formant(pool)
     if r1_physical_coordinates:_physical(pool)
     _character(pool);_refine(pool)
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),elapsed_s=time.perf_counter()-start);return out,r
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),r1_formant_evidence=bool(r1_formant_evidence),elapsed_s=time.perf_counter()-start);return out,r
