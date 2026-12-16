@@ -28,6 +28,8 @@ def main():
     p.add_argument('--role-reference',nargs=2,action='append',default=[],metavar=('ROLE','ISOLATED_WAV'),help='Optional separate labelled vocal reference for guided role estimates')
     p.add_argument('--spatial-guidance',action='store_true',help='Experimental reference-assisted stereo role filtering')
     p.add_argument('--formant-evidence',action='store_true',help='Experimental paired native formant proposals')
+    p.add_argument('--covariance-guidance',action='store_true',help='Experimental joint spectral/spatial role-reference analysis')
+    p.add_argument('--structural-evidence',action='store_true',help='Experimental native structural ablations and pitch/room order proposals')
     a=p.parse_args();receipt_path=a.output.with_suffix(a.output.suffix+'.json')
     if a.output.exists() or receipt_path.exists():raise FileExistsError('refusing to overwrite output or receipt')
     renderer=a.renderer.resolve()
@@ -57,7 +59,7 @@ def main():
             return y
         raw,receipt=match(source,reference,render,kind=a.kind,same_take=a.same_take,locked=a.locked.read_bytes() if a.locked else None,
                           max_renders=a.budget,role=a.role,song_window=tuple(round(v*RATE) for v in a.song_window) if a.song_window else None,
-                          instrumental_context=read_audio(a.instrumental_context) if a.instrumental_context else None,extra_sources=tuple(read_audio(v) for v in a.extra_source),adaptive_context=a.adaptive_context,vocal_backend=vocal_backend,phrase_balanced=a.phrase_balanced,physical_coordinates=a.physical_coordinates,role_references=role_references,spatial_guidance=a.spatial_guidance,formant_evidence=a.formant_evidence)
+                          instrumental_context=read_audio(a.instrumental_context) if a.instrumental_context else None,extra_sources=tuple(read_audio(v) for v in a.extra_source),adaptive_context=a.adaptive_context,vocal_backend=vocal_backend,phrase_balanced=a.phrase_balanced,physical_coordinates=a.physical_coordinates,role_references=role_references,spatial_guidance=a.spatial_guidance,formant_evidence=a.formant_evidence,covariance_guidance=a.covariance_guidance,structural_evidence=a.structural_evidence)
     receipt.update(separator_sha256=a.separator_sha256,separator_mode=a.separator_mode if a.separator_exe else None,renderer_sha256=actual,selected_sha256=hashlib.sha256(raw).hexdigest(),promotion=False)
     # Both files are created exclusively; no state in the existing bank is changed.
     with a.output.open('xb') as f:f.write(raw)

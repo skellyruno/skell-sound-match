@@ -47,7 +47,7 @@ def profile(x):
                 side_mid_db=float(width), high_mid_db=float(10*np.log10(power(3500,10000)/power(350,2000))))
 
 
-def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None, role_references=None, spatial_guidance=False):
+def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None, role_references=None, spatial_guidance=False, covariance_guidance=False):
     """Prepare one bounded excerpt. A learned vocal backend may be injected.
 
     The backend must return a vocal estimate of identical geometry. Role
@@ -57,6 +57,8 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     mix = audio(mix)
     if rate != RATE or len(mix)>RATE*30 or role not in (*ROLES,'all_vocals'):
         raise ValueError('44.1 kHz excerpt <=30s and valid vocal role required')
+    if covariance_guidance and spatial_guidance:raise ValueError('choose one guided role method')
+    if covariance_guidance and role_references is None:raise ValueError('covariance guidance requires role references')
     if spatial_guidance and role_references is None:raise ValueError("spatial guidance requires role references")
     if separator is None and role_references is None:
         from skell_sound_match.song_stems import separate as separator
@@ -66,7 +68,10 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     if role_references is not None:
         if vocal_backend is None:raise ValueError("role-guided preparation requires a vocal-isolation backend")
         if role != "all_vocals" and role not in role_references:raise ValueError("selected role needs a labelled reference")
-        if spatial_guidance:
+        if covariance_guidance:
+            from covariance_roles import covariance_roles
+            s=covariance_roles(v,rate,role_references)
+        elif spatial_guidance:
             from spatial_roles import spatial_roles
             s=spatial_roles(v,rate,role_references)
         else:
@@ -94,6 +99,7 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     meta['role_evidence']={k:dict(energy_relative_to_vocal_db=float(10*np.log10(max(float(np.mean(v.astype(float)**2)),1e-14)/total_energy)),verified=False) for k,v in roles.items()}
     meta['role_labels']='reference-guided estimates; not verified roles' if role_references is not None else 'heuristic acoustic candidates; no role confidence or accuracy assertion'
     meta['spatial_guidance']=bool(spatial_guidance)
+    meta['covariance_guidance']=bool(covariance_guidance)
     meta['role_reference_keys']=sorted(role_references) if role_references is not None else []
     return selected, dict(roles,all_vocals=vocal,unassigned_vocals=residual_vocal,instrumental=instrumental), meta
 

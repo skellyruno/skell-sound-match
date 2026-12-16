@@ -155,22 +155,23 @@ def style_native(source, target, render_train, *, max_renders=16, locked=None, e
 
 def match(source, reference, render_train, *, kind, same_take=False, locked=None,
           max_renders=16, role='all_vocals', separator=None, vocal_backend=None,
-          instrumental_context=None, song_window=None, extra_sources=(), adaptive_context=False, phrase_balanced=False, physical_coordinates=False, role_references=None, spatial_guidance=False, formant_evidence=False):
+          instrumental_context=None, song_window=None, extra_sources=(), adaptive_context=False, phrase_balanced=False, physical_coordinates=False, role_references=None, spatial_guidance=False, formant_evidence=False, covariance_guidance=False, structural_evidence=False):
     """One entry, three input preparations, no competing production renderers."""
     source=audio(source,minimum=3*RATE)
     if adaptive_context and (kind!='song' or instrumental_context is None):raise ValueError('adaptive context requires song and instrumental context')
+    if covariance_guidance and (kind!='song' or role_references is None or spatial_guidance):raise ValueError('covariance guidance requires song role references and no competing guided method')
     if spatial_guidance and (kind!='song' or role_references is None):raise ValueError('spatial guidance requires song role references')
-    if (phrase_balanced or physical_coordinates or formant_evidence) and kind!='paired':raise ValueError('paired proposal requires aligned evidence')
+    if (phrase_balanced or physical_coordinates or formant_evidence or structural_evidence) and kind!='paired':raise ValueError('paired proposal requires aligned evidence')
     if role_references is not None and kind!='song':raise ValueError('role references require song mode')
     if kind=='paired':
         if extra_sources:raise ValueError('additional unpaired takes are not aligned pair evidence')
         from unified_search import search,refine
-        from skell_sound_match.wav_only.vocal_knob_search import _features,_score,Window as PairWindow
+        from skell_sound_match._shared_match.paired_metric import _features,_score,Window as PairWindow
         target=audio(reference,minimum=3*RATE)
         if same_take is not True or source.shape!=target.shape or len(source)>30*RATE:
             raise ValueError('explicit aligned same-take training pair required')
         callback=lambda raw:render_train(raw,source)
-        options=dict(max_renders=max_renders,r1_fast_spectral=True,r1_state_balanced=True,evidence_routing=True,r1_phrase_balanced=bool(phrase_balanced),r1_physical_coordinates=bool(physical_coordinates),r1_formant_evidence=bool(formant_evidence))
+        options=dict(max_renders=max_renders,r1_fast_spectral=True,r1_state_balanced=True,evidence_routing=True,r1_phrase_balanced=bool(phrase_balanced),r1_physical_coordinates=bool(physical_coordinates),r1_formant_evidence=bool(formant_evidence),r1_structural_evidence=bool(structural_evidence))
         if locked is None:
             raw,receipt=search(source,target,callback,_features,_score,PairWindow,**options)
         else:
@@ -191,7 +192,7 @@ def match(source, reference, render_train, *, kind, same_take=False, locked=None
             from guided_vocal import estimate_vocals, estimate_vocals_adaptive
             estimate=estimate_vocals_adaptive if adaptive_context else estimate_vocals
             vocal_backend=lambda x,r:estimate(x,r,instrumental_context)
-        target,_,metadata=prepare_song(song[a:b],RATE,role,separator=separator,vocal_backend=vocal_backend,role_references=role_references,spatial_guidance=spatial_guidance)
+        target,_,metadata=prepare_song(song[a:b],RATE,role,separator=separator,vocal_backend=vocal_backend,role_references=role_references,spatial_guidance=spatial_guidance,covariance_guidance=covariance_guidance)
         metadata.update(song_training_frames=[a,b],song_total_frames=len(song),adaptive_context=bool(adaptive_context))
     elif kind=='style':
         target=audio(reference,minimum=3*RATE)
