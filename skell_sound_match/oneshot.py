@@ -193,6 +193,9 @@ def render_match(args):
     source, target = load(args.source), load(args.target)
     if args.mode == "style":
         y = PhraseStyle.learn(target).apply(source)
+    elif args.mode == "fast-style":
+        from .fast_style import FastStyle
+        y = FastStyle.learn(target).apply(source)
     elif args.mode == "one-shot":
         y = OneShot.learn(load(args.dry_training), target).apply(source)
     elif args.mode == "memory":

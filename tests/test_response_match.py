@@ -59,3 +59,14 @@ def test_stem_mix_preserved():
         mix = sum(a for key, a in result.items() if key not in ("instrumental", "analysis"))
         np.testing.assert_allclose(mix, x, atol=1e-6)
         assert all(v.shape == x.shape and np.isfinite(v).all() for v in result.values())
+
+def test_fast_style_repeatability_and_peak():
+    from skell_sound_match.fast_style import FastStyle
+    from scipy.signal import resample_poly
+    a = example(17)
+    b = example(24)
+    m = FastStyle.learn(a)
+    y = m.apply(b)
+    assert np.array_equal(y, m.apply(b))
+    assert y.shape == b.shape
+    assert np.max(abs(resample_poly(y, 4, 1, axis=0))) < .86

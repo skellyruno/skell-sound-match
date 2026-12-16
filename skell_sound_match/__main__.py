@@ -42,7 +42,7 @@ def main() -> None:
     fst = sub.add_parser("inspect-fst", help="Read-only inspection of FL Studio mixer-track presets")
     fst.add_argument("paths", nargs="+")
     render = sub.add_parser("render-match", help="Offline 44.1 kHz stereo matching")
-    render.add_argument("mode", choices=["style", "paired", "one-shot", "memory", "vocal-states"])
+    render.add_argument("mode", choices=["style", "fast-style", "paired", "one-shot", "memory", "vocal-states"])
     render.add_argument("source", help="New take or rendered chain to process")
     render.add_argument("target", help="Reference training excerpt")
     render.add_argument("output", help="New output WAV")
