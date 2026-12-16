@@ -1,0 +1,9 @@
+{
+  "schema": "skell.native-match-pin.v1",
+  "core_commit": "36047bb64e2a51402832b55a587ef4efea6498d8",
+  "git_blobs": {
+    "include/SkellCore/intelligence/MatchStereoFinish.h": "43d2ae1fcde347b4977dc62f2c563d5793f8a925",
+    "include/SkellCore/intelligence/MatchSparseEcho.h": "30b1f6f0f60d7ff10e24b1eb989c4dba4429e9ca",
+    "match_sparse_echo_c.cpp": "3dc8e65f8f65750bdefc36624b8bb35292d85453"
+  }
+}

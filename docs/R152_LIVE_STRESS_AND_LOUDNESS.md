@@ -1,0 +1,19 @@
+# R152 — loudness calibration, historical recovery and shared live safety
+
+Continue draft PR #2 from R151. Core and Sound Match R151 CI passed; Preset previous CI two completed success, one in progress when inspected. Retrieved latest named Quick4 cache (635863f6d0787e7a8e86e68a7036781f08eb22c4993ba57593f2b195927a4c9d) and local VST3 QA V3 kit (ccc9cff6b7acef681275f3c8726f896de77347d0bf06e8dba72e5f3b538f9114), CRC verified. Read shared and project rules. No approved or production preset changed.
+
+Replayed all 10 current new-stage R151 source-only recipes; scored existing paired diagnostic windows, not independent new recordings. Separate fixed output trim calibrated solely from train RMS and train nominal/actual +6 dB estimated peak headroom, then validated on dev and repeated later window, with cumulative components and full-render -1 dBTP veto. Three qualified loudness-only updates (paired composite unchanged within .000002):
+
+| Stage | R151 absolute RMS mismatch | R152 | Gain trim | Full stress dBTP |
+|---|---:|---:|---:|---:|
+| Poor main | 9.776813 | 5.837421 | +3.939392 | -1.299998 |
+| Passionate full | 7.951437 | 5.504432 | +2.447004 | -1.299998 |
+| SUWOO Flangus | .436830 | .072802 | +.509633 | -2.149527 |
+
+Seven others retain prior output trim. Poor and Passionate require further peak/dynamics work, not unrestricted makeup gain. Five hardest stages tested 45 causal sparse residual fit trials using source and parent audio only, train fit/dev selection; no eligible dev candidate, no late score trial. No new composite improvement or sub-.5 promotion. No new listening lab.
+
+Historical archive scan: 190 audio members across local R12/R14/R27 and older private A/B packs including nested archives. Of 224 missing catalog candidate hashes (including exact owner Wobbly anchor), recovered two exact identities touching five stage entries. Speakerz archived R12 comparison candidate (not owner-approved or current winner), full 6s excerpt diagnostic score 5.379635, near-zero waveform cosine: alignment/stage identity not established, do not interpret as valid improvement. The other is Nobody dub_ref.flac, linked to four catalog stage candidate lists, but classified reference evidence, not reconstructed chain. Wobbly exact choice remains missing. No historical winner promoted. Current missing historical packs not restored in this round.
+
+Core draft #55 commit 4f201e0757caaf05d4773bf540b5b21e6fcfe378 adds shared worker-only native nominal and +6 dB sample-peak gate (-1.2 dBFS), fresh renderer state each pass. Standalone C++17 test compiled with -Wall -Wextra -Werror -O2 -DNDEBUG and passed; nonfinite, late peak, cancellation, state reset, size bounds. Preset draft #102 commit 14ca95dc05249e018b5fa4b2e612ff4916a6eabd pins exact header and calls it after all optimizeReferenceMix refinements, paired and cross-performance. No audio callback or ordinary Match changes. Sample peak is not true peak. Actual full Preset checkout/build unavailable (selected restored files only; git clone DNS fails); no live processor or UI validation or exact new CI verified. This is native safety-policy sharing, not full reference-only worker or editable recipe mapping integrated. Existing offline pins remain intact.
+
+Private checkpoint SHA256 a97d2ee0c7f496d965ce29104da27d8513eafb7fc3ffa3f53f973e6eca7536e0, ZIP CRC verified, contains replay scripts, gain receipts, residual diagnostics, recovered assets, shared native test source, requires previous private restoration and checkpoints. Keep private audio and fit data out of Git. Remaining: full shared intelligence worker connection, restore missing historical packs and approved anchors, native conversion of paired research stages, independent vocal tests, calibrated absolute loudness/transients and actual host build validation.

@@ -1,0 +1,7 @@
+# R137 coherence-gated phase transfer
+
+R136 CI passed (46963533627). New offline experiment: median phase estimates across named development groups, bounded coherence weighting, +/-0.45 rad correction and windowed centered +/-5 ms FIR with L1 deviation <=0.5. Four development strengths; all development groups must pass waveform improvement >=0.002, short 10 ms envelope nonregression within 0.05 dB, spectral band nonregression within 0.10 dB, leakage and estimated peak gates. Replay uses only candidate audio and frozen kernel, linked protector. Group names are not proof of independent recording provenance. Centered FIR is offline and not a real-time implementation.
+
+53 focused local tests passed (44 prior + 9 new), synthetic two-development/third-distinct-source transfer, unrelated rejection, group alias, kernel bound and unity at 8/44.1/48/96/192 kHz. On R27 historical wet residuals, fitting early 60% on prior R135 delay/reverb and R136 dub outputs selected zero strength for all three: no fixed-phase challenger passed development gates. Later 40% waveform error unchanged (delay 1.335415, dub 1.469068, reverb 1.371974 normalized residual). No candidate promoted. Same-recording splits are not independent validation. No private audio or kernels published.
+
+Next prioritize time-varying modulation/wet reconstruction and independent processed pairs. Wobbly exact winner audio still missing; nested checkpoint scan recovered older trial material, not the approved winner. No new native plugin, CPU benchmark, VST3 or UI modification.

@@ -1,0 +1,13 @@
+# R11 — coherent direct dynamics evidence
+
+Continue R10; below 0.500 on one automatic matching run is the primary objective, without changing the canonical metric. The new helper is research analysis only: it chooses bounded gain, compression, expansion or combined static hinge evidence on chronological folds of the supplied training region. It does not identify a specific vendor, effect order, attack/release, or render production audio. Residual energy cannot uniquely distinguish EQ, harmonics, modulation and wet processing. Avoid treating quiet wet tails as noise-gate evidence.
+
+Recovered R9, R213, Quick4 December 7 recovery archive (internal checksums passed), local QA V3 archive (shared SHA matched), and 34 originals. R213 renderer SHA256 556580b027f28cf4e8099c0e4594b48c5878d5a9ca6350449a18d650e6e36685. All nine exact source/target hashes were matched to R9 receipts. Dry-to-Main direct coherence was insufficient on all nine, so the estimator withheld parameters. Native warm starts chosen by existing training receipts, not whole-Main scores, gave >98% coherent-frame fractions on three archived vocals. This supports analysis after native tonal/phase initialization rather than blindly fitting dry/processed RMS.
+
+| Archived voice | Model evidence | Internal direct gain MAE baseline / estimated (dB) | Native training score before / corrective trial | Trial LU delta | Nominal / stress dBTP |
+|---|---|---|---|---|---|
+| Overtime | compression | 1.725 / 1.268 | .444083 / .451799 | -2.503 | -.439 / +4.749 |
+| Myers | compression | .884 / .637 | .389184 / .668146 | -.583 | +2.945 / +4.190 |
+| UP | gain | .778 / .778 | .297144 / .295917 | +.188 | +.536 / +1.273 |
+
+All three native corrective trials failed qualification; no later/full render or new whole-Main score, no replacement. Initial rack insertion was invalid; corrected by reusing an empty existing slot, and then rendered native candidates. The synthetic tests initially exposed that median absolute error misses processing confined to a minority of frames; corrected to mean absolute error. Ten new tests plus nine R10 and fourteen R9 diagnostic tests passed locally (33 total). The R9 archive test imports needed the additional package directory on PYTHONPATH; not a DSP failure. No end-to-end speed claim or independent new-pair result. Private trial audio and fitted parameters stay outside Git. Existing bank and historical results untouched. This is an analysis helper, not an integrated automatic matching pipeline. Next: derive safe native control mapping and true-peak handling, use actual wet and harmonic evidence to route uncertain residuals. Keep PR #2 draft.

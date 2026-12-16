@@ -1,0 +1,17 @@
+# R159 staged native wet reconstruction
+
+Resumed R158 edfed46, restored private R144/R153/R158 checkpoints and four original vocal sets; verified original source/target WAV hashes and frame counts. Latest Quick4 recovery archive SHA256 e06e571c43853925a516e2b6220db59e0a99ebe4e343d4bb24c49bf26750a533 and nine internal hashes verified. Reused R158 main engine and exact Core sparse echo blob 30b1f6f0f60d7ff10e24b1eb989c4dba4429e9ca. No direct network dependency fetch succeeded. No historical winner search.
+
+Prior dense wet FIR covers ~0.37s; training evidence includes echoes out to 2.2s. Introduce separately fitted short stereo transfer plus long sparse filtered echoes, using existing shared Core implementation. Fit isolated previous/next stage prints only on training windows; select composed original-dry renders on training/development. Freeze stage 2 before fitting stage 3; do not feed late-window feedback to selection. This is a static wet-stage transfer, not an exact Flangus/chorus algorithm. 132 staged candidate evaluations across six wet targets; 210 additional dynamics/crest/peak-control trials across ten stages. Late windows are reused historical research evidence, not independent performances.
+
+| Stage | R158 retained native baseline | R159 selected refinement | Status |
+|---|---:|---:|---|
+| Poor Main | 1.755466 | 1.735860 | native research improvement |
+| SUWOO Full | 2.866349 | 0.758935 | native research improvement |
+| Lonely Chorus | 3.1306 | 1.956624 | native research improvement |
+| Lonely Full | 6.350295 | 1.287483 | native research improvement |
+| Passionate Flangus | 2.8985 | 2.187073 | native research improvement |
+
+Other refinements rejected. SUWOO Full isolated echo stage 0.0552 (isolated stage input is the recorded preceding effect print, NOT dry-to-full runtime result). Complete source-only 0.758935 is lower than retained offline 1.087014 but crest error 0.8773 dB exceeds retained 0.093 dB + 0.3 dB budget. No promotion, no full-chain <=0.5. Long-tail results: isolated SUWOO Full 0.0552 and Passionate Full 0.2991; latter complete staged candidate failed peak safety. Lonely Full still loses to 0.970705 offline. Main Poor improves only slightly, crest error remains 5.6097 dB. No new independent listening approval.
+
+New native streaming chain composes main and up to two wet sections with explicit accumulated latency and aligned detector startup. Six original wet-stage renders matched separate native stages sample-exactly excluding terminal padding; all four block sizes 64/127/512/1024 sample-exact. Natural tail continuation can differ from separately truncated stage outputs at end padding. Portable synthetic isolated wet tests at 32/44.1/48/96/192k and full-chain 44.1k tests passed, including 2s echo, exact impulse latency, reset, invalid inputs, allocation trap; both UBSan tests passed. Use g++ -I native/shared_match/include -std=c++17 -O3 -ffp-contract=off -Wall -Wextra native/research/test_staged_chain.cpp -o /tmp/staged-chain (and test_staged_wet.cpp). Complete fitted chain remains 44.1k. The isolated multirate test does not establish calibrated cross-rate audio parity. Added two research C ABI bridges, not live Match integration or a new preset schema. No VST3/FL testing, no independent take, no production catalog changes or main merge; historical 121/39 public and 122/41 private preview preserved. Private fitted data and recordings remain outside Git.
