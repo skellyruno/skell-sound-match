@@ -47,7 +47,7 @@ def profile(x):
                 side_mid_db=float(width), high_mid_db=float(10*np.log10(power(3500,10000)/power(350,2000))))
 
 
-def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None, role_references=None, spatial_guidance=False, covariance_guidance=False):
+def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=None, role_references=None, spatial_guidance=False, covariance_guidance=False, role_noise_context=None):
     """Prepare one bounded excerpt. A learned vocal backend may be injected.
 
     The backend must return a vocal estimate of identical geometry. Role
@@ -57,6 +57,7 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     mix = audio(mix)
     if rate != RATE or len(mix)>RATE*30 or role not in (*ROLES,'all_vocals'):
         raise ValueError('44.1 kHz excerpt <=30s and valid vocal role required')
+    if role_noise_context is not None and (not covariance_guidance or vocal_backend is None or role_references is None):raise ValueError('role noise context requires covariance guidance, labelled roles and a vocal backend')
     if covariance_guidance and spatial_guidance:raise ValueError('choose one guided role method')
     if covariance_guidance and role_references is None:raise ValueError('covariance guidance requires role references')
     if spatial_guidance and role_references is None:raise ValueError("spatial guidance requires role references")
@@ -70,7 +71,15 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
         if role != "all_vocals" and role not in role_references:raise ValueError("selected role needs a labelled reference")
         if covariance_guidance:
             from covariance_roles import covariance_roles
-            s=covariance_roles(v,rate,role_references)
+            nuisance=None
+            if role_noise_context is not None:
+                context=audio(role_noise_context,minimum=RATE)
+                if len(context)>30*RATE:raise ValueError('bounded instrumental-only context required')
+                nuisance=audio(vocal_backend(context.copy(),rate),minimum=RATE)
+                if nuisance.shape!=context.shape:raise ValueError('context backend changed geometry')
+                # A backend with no measurable leaked accompaniment needs no nuisance dictionary.
+                if np.mean(nuisance.astype(float)**2)<1e-14:nuisance=None
+            s=covariance_roles(v,rate,role_references,nuisance_reference=nuisance)
         elif spatial_guidance:
             from spatial_roles import spatial_roles
             s=spatial_roles(v,rate,role_references)
@@ -100,6 +109,9 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     meta['role_labels']='reference-guided estimates; not verified roles' if role_references is not None else 'heuristic acoustic candidates; no role confidence or accuracy assertion'
     meta['spatial_guidance']=bool(spatial_guidance)
     meta['covariance_guidance']=bool(covariance_guidance)
+    meta['role_noise_context_supplied']=role_noise_context is not None
+    meta['role_noise_context_provenance']='caller-declared instrumental-only passage; not independently certified' if role_noise_context is not None else None
+    meta['role_noise_dictionary_used']=bool(role_noise_context is not None and nuisance is not None)
     meta['role_reference_keys']=sorted(role_references) if role_references is not None else []
     return selected, dict(roles,all_vocals=vocal,unassigned_vocals=residual_vocal,instrumental=instrumental), meta
 

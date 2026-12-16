@@ -29,13 +29,16 @@ def _nnls(A, P, initial, steps=64):
     return x
 
 
-def covariance_roles(vocal, rate, references):
+def covariance_roles(vocal, rate, references, *, nuisance_reference=None):
     x=audio(vocal,minimum=RATE)
     if rate!=RATE or len(x)>30*RATE or not references or not set(references)<=set(ROLES):
         raise ValueError('bounded stereo role references required')
     fft=1024; hop=256
     def stft(a):return signal.stft(a.T,rate,nperseg=fft,noverlap=fft-hop)[2].transpose(1,2,0).astype(np.complex128)
     z=stft(x); F,T,_=z.shape;keys=[k for k in ROLES if k in references]
+    references=dict(references)
+    if nuisance_reference is not None:
+        references["nuisance"]=audio(nuisance_reference,minimum=RATE);keys.append("nuisance")
     columns=[]; owners=[]; cov=[]
     for i,k in enumerate(keys):
         a=audio(references[k],minimum=RATE)
@@ -69,5 +72,5 @@ def covariance_roles(vocal, rate, references):
     out={k:np.zeros_like(x) for k in ROLES}
     for k,v in zip(keys,estimates):
         y=signal.istft(v.transpose(2,0,1),rate,nperseg=fft,noverlap=fft-hop)[1].T[:len(x)]
-        out[k]=audio(y)
+        if k in ROLES:out[k]=audio(y)
     return out
