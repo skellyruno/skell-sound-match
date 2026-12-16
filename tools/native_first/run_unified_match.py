@@ -21,16 +21,23 @@ def main():
     p.add_argument('source',type=Path);p.add_argument('reference',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--kind',choices=['paired','style','song'],required=True)
     p.add_argument('--renderer',type=Path,required=True);p.add_argument('--renderer-sha256',required=True)
-    p.add_argument('--same-take',action='store_true');p.add_argument('--locked',type=Path)
+    p.add_argument('--extra-source',type=Path,action='append',default=[],help='Additional unpaired training take (up to three)');p.add_argument('--physical-coordinates',action='store_true',help='Experimental native nonlinear and modulation coordinate proposals');p.add_argument('--phrase-balanced',action='store_true',help='Experimental paired phrase-balanced native proposal');p.add_argument('--same-take',action='store_true');p.add_argument('--locked',type=Path)
     p.add_argument('--role',choices=['all_vocals','lead','doubles','harmonies','adlibs'],default='all_vocals')
     p.add_argument('--song-window',nargs=2,type=float,metavar=('START_SEC','END_SEC'))
-    p.add_argument('--instrumental-context',type=Path);p.add_argument('--budget',type=int,default=16);p.add_argument('--bpm',type=float,default=120.)
+    p.add_argument('--separator-exe',type=Path);p.add_argument('--separator-sha256');p.add_argument('--separator-mode',choices=['classical','tiny'],default='classical');p.add_argument('--instrumental-context',type=Path);p.add_argument('--adaptive-context',action='store_true',help='Experimental context dictionary; requires instrumental context');p.add_argument('--budget',type=int,default=16);p.add_argument('--bpm',type=float,default=120.)
     a=p.parse_args();receipt_path=a.output.with_suffix(a.output.suffix+'.json')
     if a.output.exists() or receipt_path.exists():raise FileExistsError('refusing to overwrite output or receipt')
     renderer=a.renderer.resolve()
     with renderer.open('rb') as f:actual=hashlib.file_digest(f,'sha256').hexdigest()
     if actual!=a.renderer_sha256:raise ValueError('renderer hash mismatch')
     if not 20<=a.bpm<=400:raise ValueError('invalid tempo')
+    if a.adaptive_context and (a.kind!='song' or not a.instrumental_context):p.error('adaptive context requires song and instrumental context')
+    if a.separator_exe and (a.kind!='song' or not a.separator_sha256 or a.instrumental_context):p.error('separator executable requires song, SHA-256 and no competing context backend')
+    if a.separator_sha256 and not a.separator_exe:p.error('separator hash requires executable')
+    vocal_backend=None
+    if a.separator_exe:
+        from separator_backend import estimate_native
+        vocal_backend=lambda x,r:estimate_native(x,r,a.separator_exe,a.separator_sha256,mode=a.separator_mode)
     source,reference=read_audio(a.source),read_audio(a.reference)
     if len(source)>30*RATE or (a.kind!='song' and len(reference)>30*RATE):raise ValueError('provide designated training-only excerpts, max 30s')
     with tempfile.TemporaryDirectory(prefix='skell-match-') as d:
@@ -44,8 +51,8 @@ def main():
             return y
         raw,receipt=match(source,reference,render,kind=a.kind,same_take=a.same_take,locked=a.locked.read_bytes() if a.locked else None,
                           max_renders=a.budget,role=a.role,song_window=tuple(round(v*RATE) for v in a.song_window) if a.song_window else None,
-                          instrumental_context=read_audio(a.instrumental_context) if a.instrumental_context else None)
-    receipt.update(renderer_sha256=actual,selected_sha256=hashlib.sha256(raw).hexdigest(),promotion=False)
+                          instrumental_context=read_audio(a.instrumental_context) if a.instrumental_context else None,extra_sources=tuple(read_audio(v) for v in a.extra_source),adaptive_context=a.adaptive_context,vocal_backend=vocal_backend,phrase_balanced=a.phrase_balanced,physical_coordinates=a.physical_coordinates)
+    receipt.update(separator_sha256=a.separator_sha256,separator_mode=a.separator_mode if a.separator_exe else None,renderer_sha256=actual,selected_sha256=hashlib.sha256(raw).hexdigest(),promotion=False)
     # Both files are created exclusively; no state in the existing bank is changed.
     with a.output.open('xb') as f:f.write(raw)
     with receipt_path.open('x') as f:json.dump(receipt,f,indent=2,allow_nan=False)

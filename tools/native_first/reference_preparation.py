@@ -29,7 +29,21 @@ def profile(x):
         return max(float(p[(f>=lo)&(f<hi)].sum()),1e-14)
     width = 10*np.log10(max(float(np.mean(side**2)),1e-14)/max(float(np.mean(mid**2)),1e-14))
     q = np.percentile(level[active],[10,50,90])
+    # Frame-local normalized autocorrelation gives coarse pitch evidence only.
+    # Report uncertainty instead of assigning a singer identity or genre.
+    m=signal.resample_poly(mid,80,441).astype(float)  # 8 kHz
+    frames=np.lib.stride_tricks.sliding_window_view(m,320)[::160].copy()
+    frames-=frames.mean(axis=1,keepdims=True);frames*=np.hanning(320)
+    ac=np.fft.irfft(abs(np.fft.rfft(frames,640,axis=1))**2,640,axis=1)[:,:124]
+    ac/=np.maximum(ac[:,0:1],1e-12)
+    lags=np.arange(12,123);band=ac[:,lags]
+    lag=lags[band.argmax(1)];confidence=band.max(1)
+    voiced=(confidence>.55)&(np.mean(frames**2,axis=1)>max(1e-10,np.max(np.mean(frames**2,axis=1))*1e-4))
+    f0=8000/lag[voiced]
+    pitch=[float(v) for v in np.percentile(f0,[10,50,90])] if len(f0)>=5 else None
     return dict(active_fraction=float(active.mean()), dynamic_span_db=float(q[2]-q[0]),
+                pitch_estimate_hz_p10_p50_p90=pitch, periodic_frame_fraction=float(voiced.mean()),
+                pitch_evidence='heuristic normalized autocorrelation; octave errors possible',
                 side_mid_db=float(width), high_mid_db=float(10*np.log10(power(3500,10000)/power(350,2000))))
 
 
@@ -65,6 +79,9 @@ def prepare_song(mix, rate, role='all_vocals', *, separator=None, vocal_backend=
     meta = dict(source='song-estimate',role=role,backend='provided-vocal-backend' if vocal_backend is not None else 'heuristic',
                 reconstruction_peak=float(np.max(abs(reconstruction-mix))),
                 ground_truth_verified=False, paired=False, character=profile(selected))
+    total_energy=max(float(np.mean(vocal.astype(float)**2)),1e-14)
+    meta['role_evidence']={k:dict(energy_relative_to_vocal_db=float(10*np.log10(max(float(np.mean(v.astype(float)**2)),1e-14)/total_energy)),verified=False) for k,v in roles.items()}
+    meta['role_labels']='heuristic acoustic candidates; no role confidence or accuracy assertion'
     return selected, dict(roles,all_vocals=vocal,unassigned_vocals=residual_vocal,instrumental=instrumental), meta
 
 
@@ -86,3 +103,19 @@ def separation_quality(estimate, vocal, accompaniment):
     leak=q*(residual@q/(q@q))
     return dict(si_sdr_db=sdr(e), mixture_si_sdr_db=sdr(v+b), improvement_db=sdr(e)-sdr(v+b),
                 projected_leakage_db=float(10*np.log10(max(leak@leak,1e-12)/max(e@e,1e-12))))
+
+
+def role_quality(estimates, references, accompaniment):
+    """Assess distinct known aligned role stems; no metric from unlabeled mixes."""
+    if set(estimates)!=set(references) or not estimates or not set(estimates)<=set(ROLES):
+        raise ValueError('matching explicit role reference keys required')
+    b=audio(accompaniment)
+    refs={k:audio(v) for k,v in references.items()}
+    if any(v.shape!=b.shape for v in refs.values()):raise ValueError('unaligned role references')
+    out={}
+    for role,truth in refs.items():
+        e=audio(estimates[role]);other=b.copy()
+        for k,v in refs.items():
+            if k!=role:other=other+v
+        out[role]=separation_quality(e,truth,other)
+    return out

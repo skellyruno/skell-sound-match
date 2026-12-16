@@ -9,6 +9,7 @@ from character_refine import transient_proposals, room_variants
 from joint_dynamics import joint_proposals
 from evidence_route import route_root_limit, wants_joint, gate_variants
 from root_coordinates import root_variants
+from physical_coordinates import variants as physical_variants
 from pitch_evidence import pitch_evidence, pitch_start, pitch_room_start, room_evidence
 import copy
 import hashlib
@@ -181,7 +182,7 @@ def _refine(pool,full=False):
         pool.propose(q.label+'+temporal',q.lineage,lambda:append_correction(d,envelope_node(fit_temporal(q.pcm,pool.t,g,ms),ms,.8)))
     def state_temporal(q):
         d=decode(q.raw);g=d['globals']['outputDb'];ms=12.
-        pool.propose(q.label+'+vocal-state-balance',q.lineage,lambda:append_correction(d,envelope_node(fit_temporal(q.pcm,pool.t,g,ms,state_balanced=True),ms,.85)))
+        pool.propose(q.label+'+vocal-state-balance',q.lineage,lambda:append_correction(d,envelope_node(fit_temporal(q.pcm,pool.t,g,ms,state_balanced=True,phrase_balanced=getattr(pool,'r1_phrase_balanced',False)),ms,.85)))
     def band(q):
         d=decode(q.raw);g=d['globals']['outputDb'];pool.propose(q.label+'+band',q.lineage,lambda:append_native(d,IDENTITY,node=band_node(propose_band(q.pcm,pool.t,g,10.),10.,.8)))
     def coherent(q):
@@ -196,11 +197,20 @@ def _refine(pool,full=False):
         pool.propose(q.label+'+echo',q.lineage,lambda:d)
     stages=[('gain',gain),('spectrum',tone),('curve',curve),('temporal',temporal),('wet',wet),('band',band),('coherent',coherent)]
     if getattr(pool,'r1_fast_spectral',False):stages.insert(2,('power-domain-tone',fast_tone))
-    if getattr(pool,'r1_state_balanced',False):stages.insert(4,('vocal-state-balance',state_temporal))
+    if getattr(pool,'r1_state_balanced',False) or getattr(pool,'r1_phrase_balanced',False):stages.insert(4,('vocal-state-balance',state_temporal))
     if full:stages.extend([('spectrum2',tone),('temporal2',temporal)])
     for name,fn in stages:
         if pool.calls>=pool.budget-1:break
         pool.round(name,fn)
+
+def _physical(pool,limit=6):
+    """Use existing candidate bytes and renderer, never a separate solver."""
+    start=pool.calls
+    def propose(q):
+        for label,d in physical_variants(decode(q.raw)):
+            if pool.calls>=min(pool.budget-1,start+limit):break
+            pool.propose(q.label+'+'+label,q.lineage,lambda d=d:d)
+    if pool.calls<pool.budget-1:pool.round('native-physical-coordinates',propose)
 
 def _character(pool):
     def transients(q):
@@ -257,13 +267,13 @@ def _extension(pool):
             pool.propose(q.label+'+timing-'+str(ms),q.lineage,lambda:append_correction(d,curve_node(*fit_window_curve(q.pcm,pool.t,g,ms),ms)))
     pool.round('alternate-time',timing)
 
-def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False):
+def search(dry,target,render_train,features,score,window,*,max_renders=40,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False):
     """Cold-start tournament. Only dry and complete designated training prefix."""
     if type(max_renders) is not int or not 8<=max_renders<=80:raise ValueError('invalid budget')
     x=np.asarray(dry)
     if x.shape!=np.shape(target) or np.iscomplexobj(x) or np.iscomplexobj(target) or not np.isfinite(x).all() or np.mean(x.astype(float)**2)<1e-14:raise ValueError('invalid aligned dry training')
     start=time.perf_counter();pool=Tournament(target,render_train,features,score,window,min(max_renders,30));roots=RootEvidence(pool.t)
-    pool.r1_fast_spectral=bool(r1_fast_spectral);pool.r1_state_balanced=bool(r1_state_balanced)
+    pool.r1_fast_spectral=bool(r1_fast_spectral);pool.r1_state_balanced=bool(r1_state_balanced);pool.r1_phrase_balanced=bool(r1_phrase_balanced)
     pitch=pitch_evidence(x,pool.t) if evidence_routing else None
     room=bool(pitch is not None and room_evidence(x,pool.t))
     root_limit=route_root_limit(pitch,room,max_renders) if evidence_routing else min(15,max_renders-3)
@@ -308,6 +318,7 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
             for _,_,_,mat in roots.fit(pcm,0,[(1025,.03,.4)]):
                 if pool.calls>=pool.budget-2:break
                 pool.propose(lineage+'/coherent',lineage,lambda:append_native(d,mat,0,128))
+    if r1_physical_coordinates:_physical(pool)
     if evidence_routing and room:
         pool.budget=max_renders
         _character(pool)
@@ -317,12 +328,14 @@ def search(dry,target,render_train,features,score,window,*,max_renders=40,experi
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
+    _extension(pool);raw,r=pool.finish();r.update(scope='neutral-start training-only tournament',pitch_evidence=pitch,room_evidence=room,experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),target_fft_cache_hits=roots.fft_hits,fft_count=roots.fft_count,elapsed_s=time.perf_counter()-start);return raw,r
 
-def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False):
+def refine(raw,target,render_train,features,score,window,*,max_renders=14,experimental_joint=False,evidence_routing=False,experimental_root=False,r1_fast_spectral=False,r1_state_balanced=False,r1_phrase_balanced=False,r1_physical_coordinates=False):
     """Separate benchmark refinement using the same tournament and proposals."""
-    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.r1_fast_spectral=bool(r1_fast_spectral);pool.r1_state_balanced=bool(r1_state_balanced);pool.offer('locked',raw,'benchmark');_character(pool);_refine(pool)
+    start=time.perf_counter();decode(raw);pool=Tournament(target,render_train,features,score,window,max_renders);pool.r1_fast_spectral=bool(r1_fast_spectral);pool.r1_state_balanced=bool(r1_state_balanced);pool.r1_phrase_balanced=bool(r1_phrase_balanced);pool.offer('locked',raw,'benchmark')
+    if r1_physical_coordinates:_physical(pool)
+    _character(pool);_refine(pool)
     if experimental_joint or (evidence_routing and wants_joint(pool.survivors[0].metrics)):_joint(pool)
     if evidence_routing:_gate(pool,threshold_only=experimental_root)
     if experimental_root:_root_coordinates(pool)
-    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),elapsed_s=time.perf_counter()-start);return out,r
+    _extension(pool);out,r=pool.finish();r.update(scope='locked-preset training-only refinement',experimental_joint=bool(experimental_joint),evidence_routing=bool(evidence_routing),experimental_root=bool(experimental_root),r1_fast_spectral=bool(r1_fast_spectral),r1_state_balanced=bool(r1_state_balanced),r1_phrase_balanced=bool(r1_phrase_balanced),r1_physical_coordinates=bool(r1_physical_coordinates),elapsed_s=time.perf_counter()-start);return out,r

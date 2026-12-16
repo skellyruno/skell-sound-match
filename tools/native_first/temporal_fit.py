@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal,optimize
 RATE=44100
 
-def fit_temporal(candidate,reference,output_db=0.,smooth_ms=5.,regularization=2.,*,state_balanced=False):
+def fit_temporal(candidate,reference,output_db=0.,smooth_ms=5.,regularization=2.,*,state_balanced=False,phrase_balanced=False):
     if np.iscomplexobj(candidate) or np.iscomplexobj(reference):raise ValueError('complex audio')
     y,t=(np.asarray(v,dtype=np.float64) for v in (candidate,reference))
     if y.shape!=t.shape or y.ndim!=2 or y.shape[1]!=2 or not RATE<=len(y)<=RATE*60 or not all(np.isfinite(v).all() for v in (y,t)) or min(np.mean(y*y),np.mean(t*t))<1e-14 or not np.isfinite(output_db) or not -24<=output_db<=24 or not np.isfinite(smooth_ms) or not 1<=smooth_ms<=100 or not np.isfinite(regularization) or not .1<=regularization<=20:raise ValueError('invalid training input')
@@ -39,6 +39,20 @@ def fit_temporal(candidate,reference,output_db=0.,smooth_ms=5.,regularization=2.
             member=keep&(states==state);count=int(member.sum())
             if count>=10:weights[member]=np.clip(np.sqrt(keep.sum()/(3*count)),.65,1.8)
         weights/=np.sqrt(np.mean(weights[keep]**2))
+    if phrase_balanced:
+        # Balance short and long voiced runs using training-only activity.
+        # No time-indexed gain table or target signal is needed at playback.
+        from scipy.ndimage import label,binary_closing
+        active=keep&(target>float(np.percentile(target[keep],90))-30.)
+        groups,n_groups=label(binary_closing(active,structure=np.ones(7,dtype=bool)))
+        counts=np.bincount(groups[active],minlength=n_groups+1)
+        valid=counts[1:][counts[1:]>=10]
+        if len(valid)>=2:
+            typical=float(np.median(valid))
+            for i in range(1,n_groups+1):
+                member=keep&(groups==i)&active
+                if counts[i]>=10:weights[member]*=np.clip(np.sqrt(typical/counts[i]),.55,1.8)
+            weights/=np.sqrt(np.mean(weights[keep]**2))
     def residual(co):
         gain=signal.lfilter([a],[1,a-1],np.clip(F@co,-6,6));g=10**(gain/10);scale=pr.mean()/max(np.mean(py*g),1e-14)
         return np.r_[((db(w(my*g*scale))-target)*weights)[keep],regularization*co]

@@ -58,17 +58,59 @@ def _slot(doc, kind, params, wet=1.):
     return d
 
 
-def style_native(source, target, render_train, *, max_renders=16, locked=None):
-    """Use the same Tournament selection and package calibration as paired search."""
+def _consensus(values):
+    a=np.asarray(values,dtype=float)
+    return np.where(np.all(a>0,axis=0)|np.all(a<0,axis=0),np.sign(a[0])*np.min(abs(a),axis=0),0.)
+
+
+def style_native(source, target, render_train, *, max_renders=16, locked=None, extra_sources=()):
+    """One tournament, multiple independently rendered training performances.
+
+    Separate native invocations reset processor state between takes. All takes
+    have equal duration and weight; no aligned comparison is inferred. The
+    candidate budget counts packages, while actual processor calls are recorded.
+    """
     from unified_search import Tournament
-    source,target=audio(source,minimum=3*RATE),audio(target,minimum=3*RATE)
-    n=min(len(source),len(target),30*RATE)
-    x,t=source[:n],target[:n]
-    # Equal computational windows, not alignment. Every source fold compares to
-    # the full independently measured training reference distribution.
-    descriptor=style_features(t,RATE,Window(0,n/RATE))
-    score=lambda ignored,b:style_score(descriptor,b)
-    pool=Tournament(t,lambda raw:render_train(raw,x),style_features,score,Window,max_renders)
+    takes=[audio(v,minimum=3*RATE) for v in (source,*extra_sources)]
+    t=audio(target,minimum=3*RATE)
+    if len(takes)>4 or len(t)>30*RATE:
+        raise ValueError('at most four training takes and a bounded reference')
+    n=min(*(len(v) for v in takes),30*RATE//len(takes), *([len(t)] if len(takes)==1 else []))
+    if n<3*RATE:raise ValueError('at least three seconds per take')
+    takes=[v[:n] for v in takes]
+    # Preserve the established single-take path; full-reference comparison is opt-in with multiple takes.
+    if len(takes)==1:t=t[:n]
+    total=n*len(takes)
+    descriptor=style_features(t,RATE,Window(0,len(t)/RATE))
+    # Tournament requires same geometry for its callback and reference. The
+    # scaffold is only used for geometry; all comparisons use the full reference
+    # descriptor, never a truncated or repeated-reference style metric.
+    scaffold=np.tile(t,(int(np.ceil(total/len(t))),1))[:total]
+    native_calls=0
+    def render(raw):
+        nonlocal native_calls
+        parts=[]
+        for x in takes:
+            native_calls+=1
+            y=audio(render_train(raw,x),minimum=n)
+            if y.shape!=x.shape:raise ValueError('native take geometry mismatch')
+            parts.append(y)
+        return np.concatenate(parts)
+    def features(x,rate,window):
+        lo,hi=round(window.start*rate),round(window.end*rate)
+        ds=[]
+        for i in range(len(takes)):
+            a,b=max(lo,i*n),min(hi,(i+1)*n)
+            if b-a>=RATE:
+                ds.append(style_features(x[a:b],rate,Window(0,(b-a)/rate)))
+        if not ds:raise ValueError('insufficient per-take fold')
+        return ds
+    def score(ignored,b):
+        rows=[style_score(descriptor,v) for v in b]
+        # Equal weight per take, with a worst-take guard in the training rank.
+        return {k:float(.5*np.mean([v[k] for v in rows])+.5*max(v[k] for v in rows)) for k in rows[0]}
+    pool=Tournament(scaffold,render,features,score,Window,max_renders)
+    pool.tl=float(pool.meter.integrated_loudness(t))
     base=neutral(False)
     if locked is not None:
         pool.offer('locked',locked,'benchmark')
@@ -80,31 +122,55 @@ def style_native(source, target, render_train, *, max_renders=16, locked=None):
             pool.propose('room','room',lambda:_slot(base,18,[.65,.6,.05,.35],.45))
             pool.propose('chorus','chorus',lambda:_slot(base,20,[.18,.25,.4,.6],.4))
     def tone(q):
-        pool.propose(q.label+'+power-tone',q.lineage,lambda:append_native(decode(q.raw),fast_spectrum(q.pcm,t,1.,9.)))
+        def fit():
+            proposals=[fast_spectrum(v,t,1.,9.) for v in np.split(q.pcm,len(takes))]
+            mat=np.mean(proposals,axis=0)
+            # Competing microphones/performances cannot create artificial side.
+            if len(takes)>1:
+                h=mat[:,0].copy();mat=np.column_stack((h,h,h,-h))
+            return append_native(decode(q.raw),mat)
+        pool.propose(q.label+'+power-tone',q.lineage,fit)
     def phrase(q):
         d=decode(q.raw)
-        pool.propose(q.label+'+phrase',q.lineage,lambda:append_correction(d,curve_node(*style_curve(q.pcm,t,d['globals']['outputDb'],.85),25.)))
-    for name,fn in [('power-domain-tone',tone),('phrase-distribution',phrase),('tone-refine',tone)]:
-        if pool.calls<pool.budget-1:
-            pool.round(name,fn)
+        def fit():
+            curves=[style_curve(v,t,d['globals']['outputDb'],.85) for v in np.split(q.pcm,len(takes))]
+            return append_correction(d,curve_node(curves[0][0],_consensus([v[1] for v in curves]).tolist(),25.))
+        pool.propose(q.label+('+phrase-consensus' if len(takes)>1 else '+phrase'),q.lineage,fit)
+    # Codex's crest/phrase insight enters the same native candidate budget.
+    def transient(q):
+        from style_transient import multitake_transient
+        d=decode(q.raw)
+        node=multitake_transient(np.split(q.pcm,len(takes)),t,d['globals']['outputDb'],.85)
+        if node is not None:
+            pool.propose(q.label+'+transient-consensus',q.lineage,lambda:append_correction(d,node))
+    stages=[('power-domain-tone',tone),('phrase-distribution',phrase)]
+    if len(takes)>1:stages.append(('transient-character',transient))
+    stages.append(('tone-refine',tone))
+    for name,fn in stages:
+        if pool.calls<pool.budget-1:pool.round(name,fn)
     raw,receipt=pool.finish()
-    receipt.update(metric='style-distribution-v1',paired=False,training_frames=n,scope='native unpaired training research',promotion=False)
+    receipt.update(metric='style-distribution-v1',selection_metric='style-multitake-mean-worst-v1' if len(takes)>1 else 'style-distribution-v1',paired=False,
+                   training_frames=total,reference_frames=len(t),training_takes=len(takes),frames_per_take=n,
+                   processor_invocations=native_calls,scope='native unpaired training research',promotion=False)
     return raw,receipt
 
 
 def match(source, reference, render_train, *, kind, same_take=False, locked=None,
           max_renders=16, role='all_vocals', separator=None, vocal_backend=None,
-          instrumental_context=None, song_window=None):
+          instrumental_context=None, song_window=None, extra_sources=(), adaptive_context=False, phrase_balanced=False, physical_coordinates=False):
     """One entry, three input preparations, no competing production renderers."""
     source=audio(source,minimum=3*RATE)
+    if adaptive_context and (kind!='song' or instrumental_context is None):raise ValueError('adaptive context requires song and instrumental context')
+    if (phrase_balanced or physical_coordinates) and kind!='paired':raise ValueError('paired proposal requires aligned evidence')
     if kind=='paired':
+        if extra_sources:raise ValueError('additional unpaired takes are not aligned pair evidence')
         from unified_search import search,refine
         from skell_sound_match.wav_only.vocal_knob_search import _features,_score,Window as PairWindow
         target=audio(reference,minimum=3*RATE)
         if same_take is not True or source.shape!=target.shape or len(source)>30*RATE:
             raise ValueError('explicit aligned same-take training pair required')
         callback=lambda raw:render_train(raw,source)
-        options=dict(max_renders=max_renders,r1_fast_spectral=True,r1_state_balanced=True,evidence_routing=True)
+        options=dict(max_renders=max_renders,r1_fast_spectral=True,r1_state_balanced=True,evidence_routing=True,r1_phrase_balanced=bool(phrase_balanced),r1_physical_coordinates=bool(physical_coordinates))
         if locked is None:
             raw,receipt=search(source,target,callback,_features,_score,PairWindow,**options)
         else:
@@ -122,15 +188,16 @@ def match(source, reference, render_train, *, kind, same_take=False, locked=None
             if b>30*RATE:raise ValueError('declare a bounded training window in the full song')
         if instrumental_context is not None:
             if vocal_backend is not None:raise ValueError('choose one vocal estimate backend')
-            from guided_vocal import estimate_vocals
-            vocal_backend=lambda x,r:estimate_vocals(x,r,instrumental_context)
+            from guided_vocal import estimate_vocals, estimate_vocals_adaptive
+            estimate=estimate_vocals_adaptive if adaptive_context else estimate_vocals
+            vocal_backend=lambda x,r:estimate(x,r,instrumental_context)
         target,_,metadata=prepare_song(song[a:b],RATE,role,separator=separator,vocal_backend=vocal_backend)
-        metadata.update(song_training_frames=[a,b],song_total_frames=len(song))
+        metadata.update(song_training_frames=[a,b],song_total_frames=len(song),adaptive_context=bool(adaptive_context))
     elif kind=='style':
         target=audio(reference,minimum=3*RATE)
         metadata=dict(source='isolated-reference',paired=False,character=profile(target))
     else:
         raise ValueError('unknown reference kind')
-    raw,receipt=style_native(source,target,render_train,max_renders=max_renders,locked=locked)
+    raw,receipt=style_native(source,target,render_train,max_renders=max_renders,locked=locked,extra_sources=extra_sources)
     receipt.update(reference_kind=kind,reference_metadata=metadata,promotion=False)
     return raw,receipt
